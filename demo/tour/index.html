@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Prepress Tool Kit — how it works</title>
+<meta name="description" content="A one-minute motion walkthrough of the Studio Prepress Tool Kit: one packaging job from client email to checked, sent and archived artwork.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --page: #0F1011; --panel: #1A1B1D; --panel2: #232427; --line: #2C2E31; --rule: #3A3D41;
+  --ink: #EDEDEE; --sub: #9A9EA4; --acc: #F07F55; --acc-ink: #1A0F0A;
+  --acc-soft: rgba(240,127,85,.13); --acc-edge: rgba(240,127,85,.42);
+  --ok: #6CC28B; --ok-soft: rgba(108,194,139,.14); --wait: #D9B45B;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--page); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 4px; }
+.wrap { width: min(1180px, 100% - 40px); margin: 0 auto; }
+
+/* ---------- header ---------- */
+.top { position: sticky; top: 0; z-index: 5; background: rgba(15,16,17,.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 18px; height: 58px; }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; white-space: nowrap; }
+.mark i { width: 18px; height: 18px; border: 2px solid var(--acc); border-radius: 4px; position: relative; }
+.mark i::after { content: ""; position: absolute; inset: 3px 6px 3px 3px; background: var(--acc); border-radius: 1px; }
+.top nav { display: flex; gap: 4px; margin-left: auto; }
+.top nav a { text-decoration: none; color: var(--sub); font-size: 14px; padding: 6px 10px; border-radius: 999px; }
+.top nav a:hover { color: var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 9px 18px; border: 1px solid var(--rule); background: var(--panel2); color: var(--ink); font-size: 14.5px; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
+.btn:hover { border-color: var(--sub); }
+.btn.p { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
+.btn.p:hover { background: #F49270; }
+.top .btn { padding: 7px 14px; font-size: 13.5px; }
+
+/* ---------- hero ---------- */
+.hero { padding: 64px 0 28px; }
+.eyebrow { font-family: var(--mono); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); }
+.hero h1 { font-size: clamp(34px, 5.2vw, 60px); line-height: 1.06; letter-spacing: -.02em; font-weight: 700; margin-top: 14px; max-width: 16ch; }
+.hero p.lede { font-size: clamp(17px, 1.6vw, 20px); color: var(--sub); max-width: 60ch; margin-top: 18px; }
+.hero .cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.note { font-size: 13.5px; color: var(--sub); }
+
+/* ---------- player ---------- */
+.player { margin-top: 30px; }
+.screen { position: relative; width: 100%; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #0B0C0D; }
+.stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; font-size: 16px; }
+.controls { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.ctl { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--rule); background: var(--panel2); color: var(--ink); display: grid; place-items: center; cursor: pointer; flex: none; }
+.ctl:hover { border-color: var(--sub); }
+.ctl svg { width: 16px; height: 16px; }
+.chapters { display: flex; gap: 4px; flex: 1; min-width: 260px; }
+.chap { flex: 1; background: none; border: 0; cursor: pointer; text-align: left; padding: 6px 0 0; color: var(--sub); font: 12px/1.3 var(--mono); min-width: 0; }
+.chap .bar { display: block; height: 4px; border-radius: 2px; background: var(--panel2); overflow: hidden; margin-bottom: 6px; }
+.chap .bar b { display: block; height: 100%; width: 0; background: var(--acc); }
+.chap.done .bar b { width: 100%; }
+.chap.cur { color: var(--ink); }
+.chap span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caption { margin-top: 18px; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: baseline; min-height: 84px; }
+.caption .n { font-family: var(--mono); color: var(--acc); font-size: 14px; }
+.caption h2 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.caption p { grid-column: 2; color: var(--sub); max-width: 70ch; }
+
+/* ---------- stage internals (1280x720 design pixels) ---------- */
+.st-head { position: absolute; left: 40px; top: 30px; right: 40px; display: flex; align-items: baseline; gap: 18px; }
+.st-head .k { font: 500 15px var(--mono); color: var(--acc); letter-spacing: .08em; }
+.st-head .t { font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
+.st-head .clock { margin-left: auto; font: 15px var(--mono); color: var(--sub); }
+.lanes { position: absolute; left: 40px; top: 520px; width: 1200px; height: 170px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.lane { border: 1px solid var(--line); border-radius: 12px; background: #141517; padding: 10px 12px; transition: border-color .4s, background .4s; }
+.lane b { font: 500 13px var(--mono); color: var(--sub); transition: color .4s; }
+.lane.now { border-color: var(--acc-edge); background: #1C1714; }
+.lane.now b { color: var(--acc); }
+.job { position: absolute; top: 556px; left: 0; width: 146px; padding: 9px 11px; border-radius: 10px; background: var(--panel2); border: 2px solid var(--acc); transition: transform .9s cubic-bezier(.65,0,.25,1), opacity .4s; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.job .id { font: 500 13px var(--mono); color: var(--acc); }
+.job .nm { font-size: 15px; font-weight: 600; line-height: 1.25; }
+.job .mt { font-size: 13px; color: var(--sub); line-height: 1.3; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.job .av { width: 18px; height: 18px; border-radius: 50%; background: #3A4338; color: var(--ink); font-size: 10px; font-weight: 600; display: none; place-items: center; }
+.job.owned .av { display: grid; }
+.job.pulse { animation: pulse .9s ease-out; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(240,127,85,.55), 0 10px 30px rgba(0,0,0,.45); } 100% { box-shadow: 0 0 0 16px rgba(240,127,85,0), 0 10px 30px rgba(0,0,0,.45); } }
+.job.hidden { opacity: 0; }
+
+.scene { position: absolute; left: 40px; top: 100px; width: 1200px; height: 395px; opacity: 0; visibility: hidden; transition: opacity .45s, visibility 0s .45s; }
+.scene.on { opacity: 1; visibility: visible; transition: opacity .45s; }
+.r { opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .5s cubic-bezier(.2,.7,.2,1); }
+.r.v { opacity: 1; transform: none; }
+.pnl { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; }
+.pnl .lb { font: 500 13px var(--mono); color: var(--acc); letter-spacing: .06em; margin-bottom: 12px; }
+.ln { font-size: 18px; line-height: 1.5; }
+.dim { color: var(--sub); }
+.side { position: absolute; }
+.side .h3 { font-size: 22px; font-weight: 600; margin-bottom: 8px; }
+.side p { font-size: 17px; color: var(--sub); line-height: 1.5; }
+
+/* scene 1: email */
+.env { position: absolute; left: 70px; top: 300px; width: 64px; height: 44px; border: 2px solid var(--acc); border-radius: 6px; background: var(--panel2); opacity: 0; }
+.env::before { content: ""; position: absolute; left: 6px; right: 6px; top: 4px; height: 20px; border-left: 2px solid var(--acc); border-bottom: 2px solid var(--acc); transform: skewY(-18deg); transform-origin: 0 100%; width: 24px; }
+.env::after { content: ""; position: absolute; right: 6px; top: 4px; height: 20px; border-right: 2px solid var(--acc); border-bottom: 2px solid var(--acc); transform: skewY(18deg); transform-origin: 100% 100%; width: 24px; }
+.env.fly { animation: fly 1.2s cubic-bezier(.5,0,.3,1) forwards; }
+@keyframes fly { 0% { opacity: 0; transform: translate(-40px,-120px) scale(.8); } 25% { opacity: 1; } 85% { opacity: 1; transform: translate(0,150px) scale(.7); } 100% { opacity: 0; transform: translate(0,170px) scale(.5); } }
+.typing::after { content: "▍"; color: var(--acc); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* scene 2: AI */
+.q { border-radius: 4px; padding: 1px 4px; transition: background .4s, color .4s; }
+.q.hit { background: var(--acc-soft); color: var(--acc); box-shadow: inset 0 -2px 0 var(--acc); }
+.kv { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.kv:last-of-type { border-bottom: 0; }
+.kv .k { font: 14px var(--mono); color: var(--sub); }
+.kv .v { font-size: 18px; }
+.kv .v small { display: block; font: 13px var(--mono); color: var(--sub); margin-top: 1px; }
+.kv .v.warn { color: var(--wait); }
+.meter { height: 8px; border-radius: 4px; background: var(--panel2); margin-top: 14px; overflow: hidden; }
+.meter b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--acc), var(--wait)); transition: width 1.2s cubic-bezier(.2,.7,.2,1); }
+.meter.v b { width: 82%; }
+
+/* scene 3: clock */
+.big { font-size: 108px; font-weight: 600; letter-spacing: -3px; line-height: 1; font-variant-numeric: tabular-nums; }
+.pool { display: flex; gap: 8px; margin-top: 18px; }
+.pool span { width: 44px; height: 44px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--rule); display: grid; place-items: center; font-size: 15px; font-weight: 600; color: var(--sub); }
+.pool span.free { border-color: var(--ok); color: var(--ok); }
+
+/* scene 4: illustrator */
+.ai-win { position: absolute; left: 0; top: 0; width: 760px; height: 395px; background: #2B2B2B; border-radius: 12px; border: 1px solid #3a3a3a; overflow: hidden; }
+.ai-win .tb { height: 34px; background: #323232; display: flex; align-items: center; gap: 8px; padding: 0 14px; font: 12px var(--mono); color: #aaa; }
+.ai-win .tb i { width: 10px; height: 10px; border-radius: 50%; background: #555; }
+.board-art { position: absolute; left: 40px; top: 60px; width: 300px; height: 310px; background: #F4EBDD; border-radius: 4px; overflow: hidden; color: #3B2A20; }
+.board-art .band { height: 64px; background: #5A3825; color: #F4EBDD; font-weight: 600; padding: 18px 18px; font-size: 18px; }
+.tf { position: relative; margin: 10px 18px 0; padding: 3px 6px; border: 1px dashed transparent; border-radius: 3px; font-size: 15px; transition: border-color .3s, background .3s; }
+.tf.big2 { font-size: 26px; font-weight: 700; }
+.tf.hot { border-color: var(--acc); background: rgba(240,127,85,.12); }
+.tf .old { color: #a08f7e; text-decoration: line-through; }
+.dots { position: absolute; right: 22px; bottom: 26px; display: flex; gap: 6px; }
+.dots i { width: 42px; height: 42px; border-radius: 50%; background: #6B3E22; }
+.dots i:nth-child(2) { width: 30px; height: 30px; margin-top: 10px; background: #8A5530; }
+.ai-panel { position: absolute; left: 380px; top: 60px; width: 350px; background: #1F1F1F; border: 1px solid #3a3a3a; border-radius: 8px; padding: 14px 16px; }
+.ai-panel .h { font: 500 12px var(--mono); color: var(--acc); letter-spacing: .06em; margin-bottom: 10px; }
+.row4 { display: flex; justify-content: space-between; gap: 10px; font: 13px var(--mono); color: #bbb; padding: 6px 0; border-bottom: 1px solid #2f2f2f; }
+.row4 .ok { color: var(--ok); opacity: 0; transition: opacity .3s; }
+.row4.done .ok { opacity: 1; }
+.ai-panel .sum { margin-top: 12px; font: 500 14px var(--mono); color: var(--acc); }
+
+/* scene 5/7: checks */
+.chk { display: grid; grid-template-columns: 92px 190px 1fr; gap: 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.chk:last-child { border-bottom: 0; }
+.chk .s { font: 600 13px var(--mono); padding: 4px 0; border-radius: 6px; text-align: center; background: var(--panel2); color: var(--sub); }
+.chk .s::before { content: "···"; }
+.chk.pass .s { background: var(--ok-soft); color: var(--ok); }
+.chk.pass .s::before { content: "PASS"; }
+.chk.fail .s { background: var(--acc-soft); color: var(--acc); }
+.chk.fail .s::before { content: "FAIL"; }
+.chk .nm2 { font-size: 18px; font-weight: 600; }
+.chk .d { font-size: 16px; color: var(--sub); }
+.chk.fail .d { color: var(--acc); }
+.plates { display: flex; gap: 6px; margin-top: 6px; }
+.plates i { width: 30px; height: 30px; border-radius: 6px; border: 1px solid rgba(255,255,255,.3); opacity: 0; transform: scale(.6); transition: opacity .3s, transform .3s; }
+.plates.v i { opacity: 1; transform: none; }
+.plates i.x { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+/* scene 6: lead */
+.rounds { display: flex; gap: 8px; margin-top: 14px; }
+.rounds i { width: 64px; height: 8px; border-radius: 4px; background: var(--panel2); }
+.rounds i.on { background: var(--acc); }
+.tag { display: inline-block; font: 600 14px var(--mono); padding: 3px 10px; border-radius: 999px; background: var(--acc-soft); color: var(--acc); border: 1px solid var(--acc-edge); }
+
+/* scene 7: teams */
+.toast { position: absolute; right: 0; top: 30px; width: 400px; background: #24233A; border: 1px solid #3C3A5E; border-radius: 12px; padding: 16px 18px; transform: translateX(60px); opacity: 0; transition: transform .6s cubic-bezier(.2,.7,.2,1), opacity .6s; }
+.toast.v { transform: none; opacity: 1; }
+.toast .who { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #C9C6F0; margin-bottom: 8px; }
+.toast .who i { width: 28px; height: 28px; border-radius: 6px; background: #5B5FC7; display: grid; place-items: center; font-style: normal; font-weight: 700; color: #fff; font-size: 13px; }
+.toast p { font-size: 17px; }
+
+/* scene 8: archive */
+.tbl { width: 100%; border-collapse: collapse; font-size: 17px; }
+.tbl th { font: 500 13px var(--mono); color: var(--sub); text-align: left; padding: 0 12px 10px 0; border-bottom: 1px solid var(--rule); }
+.tbl td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); }
+.tbl tr.new td { background: var(--acc-soft); }
+.tbl tr.new td:first-child { color: var(--acc); }
+.hist { display: flex; align-items: flex-end; gap: 10px; height: 110px; margin-top: 10px; }
+.hist div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font: 12px var(--mono); color: var(--sub); }
+.hist b { width: 100%; background: var(--rule); border-radius: 4px 4px 0 0; height: 0; transition: height .8s cubic-bezier(.2,.7,.2,1); }
+.hist.v b { height: var(--h); }
+.hist b.hot { background: var(--acc); }
+
+/* end card */
+.endcard { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: rgba(11,12,13,.82); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+.endcard.on { opacity: 1; visibility: visible; transition: opacity .5s; }
+.endcard .h3 { font-size: 40px; letter-spacing: -.02em; }
+.endcard p { color: var(--sub); font-size: 19px; margin: 10px 0 24px; }
+.endcard .row { display: flex; gap: 12px; justify-content: center; }
+
+/* ---------- sections ---------- */
+section.blk { padding: 84px 0 8px; }
+section.blk > .wrap > h2 { font-size: clamp(26px, 3.2vw, 38px); letter-spacing: -.015em; line-height: 1.15; margin-top: 10px; max-width: 22ch; }
+section.blk > .wrap > p.sub { color: var(--sub); max-width: 62ch; margin-top: 12px; font-size: 17px; }
+.feat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 30px; }
+.fc { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; opacity: 0; transform: translateY(14px); transition: opacity .6s, transform .6s cubic-bezier(.2,.7,.2,1), border-color .2s; }
+.fc.v { opacity: 1; transform: none; }
+.fc:hover { border-color: var(--rule); }
+.fc .n { font: 500 12.5px var(--mono); color: var(--acc); letter-spacing: .06em; }
+.fc h3 { font-size: 18px; margin: 8px 0 6px; line-height: 1.3; }
+.fc p { font-size: 15px; color: var(--sub); }
+
+.arch { display: grid; grid-template-columns: 1fr 70px 1.25fr 70px 1fr; align-items: center; margin-top: 34px; }
+.arch .col { display: grid; gap: 10px; }
+.arch .col > .mono { font-size: 12.5px; color: var(--sub); letter-spacing: .08em; }
+.node { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.node b { display: block; font-size: 16px; }
+.node span { font-size: 14px; color: var(--sub); }
+.core { background: var(--panel); border: 1.5px solid var(--acc-edge); border-radius: 16px; padding: 22px; }
+.core .mono { font-size: 12.5px; color: var(--acc); letter-spacing: .08em; }
+.core h3 { font-size: 21px; margin: 6px 0 12px; }
+.core ul { list-style: none; display: grid; gap: 8px; }
+.core li { font-size: 15px; color: var(--sub); padding-left: 18px; position: relative; }
+.core li::before { content: ""; position: absolute; left: 0; top: .62em; width: 8px; height: 2px; background: var(--acc); }
+.pipe { height: 4px; border-radius: 2px; margin: 0 8px; background: repeating-linear-gradient(90deg, var(--acc) 0 10px, transparent 10px 20px); background-size: 20px 4px; animation: flow 1s linear infinite; opacity: .8; }
+@keyframes flow { to { background-position: 20px 0; } }
+
+.stack { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 30px; }
+.stack div { border-top: 2px solid var(--rule); padding-top: 12px; }
+.stack b { display: block; font: 500 12.5px var(--mono); color: var(--acc); letter-spacing: .06em; margin-bottom: 4px; }
+.stack span { font-size: 15.5px; }
+
+footer { margin-top: 90px; border-top: 1px solid var(--line); padding: 28px 0 48px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; justify-content: space-between; }
+
+@media (max-width: 900px) {
+  .top nav { display: none; }
+  .feat { grid-template-columns: 1fr 1fr; }
+  .arch { grid-template-columns: 1fr; gap: 0; }
+  .arch .pipe { width: 4px; height: 34px; margin: 8px auto; background: repeating-linear-gradient(180deg, var(--acc) 0 10px, transparent 10px 20px); background-size: 4px 20px; animation-name: flowv; }
+  @keyframes flowv { to { background-position: 0 20px; } }
+  .stack { grid-template-columns: 1fr 1fr; }
+  .chapters { min-width: 0; }
+  .chapters .chap span { display: none; }
+  .top .mark { font-size: 14px; }
+}
+@media (max-width: 520px) { .feat, .stack { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; }
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="mark"><i aria-hidden="true"></i>Studio Prepress Tool Kit</div>
+    <nav aria-label="On this page"><a href="#watch">Walkthrough</a><a href="#features">Features</a><a href="#system">How it fits</a><a href="#stack">Built with</a></nav>
+    <a class="btn p" href="../">Open the live demo</a>
+  </div>
+</header>
+
+<main>
+<div class="hero wrap">
+  <h1>One job, from client email to the archive</h1>
+  <p class="lede">A job system for packaging prepress studios. It reads new jobs from email, puts them on a live board, checks the artwork PDF before it goes out, and remembers every fix. Watch one made-up job go all the way through.</p>
+  <div class="cta"><a class="btn p" href="#watch">Watch the walkthrough</a><a class="btn" href="../">Try the live demo</a></div>
+</div>
+
+<div class="wrap player" id="watch">
+  <div class="screen" id="screen" aria-label="Animated walkthrough of one job through the system">
+    <div class="stage" id="stage">
+      <div class="st-head"><span class="k" id="stK">01 / 08</span><span class="t" id="stT">A new job arrives</span><span class="clock" id="stC">13:40</span></div>
+
+      <!-- 1 arrive -->
+      <div class="scene" data-s="0">
+        <div class="pnl" style="left:0; top:0; width:720px; height:300px">
+          <p class="lb r">INBOX · NEW MESSAGE</p>
+          <p class="ln dim r">From: buyer@hazelbrook.example</p>
+          <p class="ln r">Subject: New job – Choco Drops 125 g carton</p>
+          <p class="ln r" style="margin-top:10px" data-type="Print: flexo, 8 colours. Cutter 140 x 220 mm."></p>
+          <p class="ln r" data-type="Based on OSK-23980. Due today 17:00."></p>
+        </div>
+        <div class="side r" style="left:780px; top:10px; width:420px">
+          <p class="h3">Nobody types it in</p>
+          <p>The studio mailbox is watched. Job XML files on the NAS and change notices arrive the same way.</p>
+        </div>
+        <div class="env" id="env"></div>
+      </div>
+
+      <!-- 2 AI -->
+      <div class="scene" data-s="1">
+        <div class="pnl" style="left:0; top:0; width:520px; height:380px">
+          <p class="lb">EMAIL</p>
+          <p class="ln">Print: <span class="q" data-q="0">flexo, 8 colours</span>.</p>
+          <p class="ln">Cutter <span class="q" data-q="1">140 x 220 mm</span>.</p>
+          <p class="ln">Due <span class="q" data-q="2">today 17:00</span>.</p>
+          <p class="ln">Based on <span class="q" data-q="3">OSK-23980</span>.</p>
+          <p class="note" style="margin-top:24px; font-size:15px">Every value must quote the email. The code checks the quote is really there.</p>
+        </div>
+        <div class="pnl" style="left:550px; top:0; width:650px; height:380px">
+          <p class="lb">FIELDS FILLED BY LOCAL AI · RUNS ON THE STUDIO PC</p>
+          <div class="kv r"><span class="k">Print type</span><span class="v">Flexo<small>“flexo, 8 colours”</small></span></div>
+          <div class="kv r"><span class="k">Cutter</span><span class="v">140 × 220 mm<small>“140 x 220 mm”</small></span></div>
+          <div class="kv r"><span class="k">Due</span><span class="v">Today 17:00<small>“today 17:00”</small></span></div>
+          <div class="kv r"><span class="k">Inks</span><span class="v warn">8 · unsure<small>no ink list in the email</small></span></div>
+          <div class="r"><div class="meter" id="meter"><b></b></div><p class="note" style="margin-top:8px">Confidence 0.82 · 1 field for a person to confirm</p></div>
+        </div>
+      </div>
+
+      <!-- 3 board -->
+      <div class="scene" data-s="2">
+        <div class="pnl r" style="left:0; top:0; width:560px; height:300px">
+          <p class="lb">TO DO · TIME LEFT</p>
+          <p class="big" id="countdown">3:20:00</p>
+          <p class="ln dim" style="margin-top:10px">until 17:00 today · shown on the card</p>
+        </div>
+        <div class="side r" style="left:620px; top:10px; width:580px">
+          <p class="h3">A shared pool, not someone’s inbox</p>
+          <p>Anyone free takes the next job. Time left sits on the card, so a late job shows before it is late. Paused jobs move to a Waiting column with the reason.</p>
+          <div class="pool"><span>A</span><span class="free">M</span><span>P</span><span class="free">N</span><span>K</span></div>
+          <p class="note" style="margin-top:8px">Green = free now</p>
+        </div>
+      </div>
+
+      <!-- 4 operator -->
+      <div class="scene" data-s="3">
+        <div class="ai-win r">
+          <div class="tb"><i></i><i></i><i></i>&nbsp; Illustrator · OSK-24518_ChocoDrops.ai</div>
+          <div class="board-art">
+            <div class="band">Hazelbrook</div>
+            <div class="tf big2" data-tf="0"><span class="old">Product name</span></div>
+            <div class="tf" data-tf="1"><span class="old">000 g</span></div>
+            <div class="tf" data-tf="2"><span class="old">Allergen line</span></div>
+            <div class="tf" data-tf="3"><span class="old">Storage line</span></div>
+            <div class="dots"><i></i><i></i></div>
+          </div>
+          <div class="ai-panel">
+            <p class="h">TEXT PACK · STUDIO PM</p>
+            <div class="row4" data-row="0"><span>front_name</span><span class="ok">✓</span></div>
+            <div class="row4" data-row="1"><span>net_weight</span><span class="ok">✓</span></div>
+            <div class="row4" data-row="2"><span>allergens</span><span class="ok">✓</span></div>
+            <div class="row4" data-row="3"><span>storage</span><span class="ok">✓</span></div>
+            <p class="sum r" id="sum4">4 changed · 0 not found</p>
+          </div>
+        </div>
+        <div class="side r" style="left:800px; top:10px; width:400px">
+          <p class="h3">Mint takes it. No retyping.</p>
+          <p>Text boxes in the artwork have names. The approved text goes straight into them, and the panel lists anything it couldn’t find.</p>
+        </div>
+      </div>
+
+      <!-- 5 auto QC -->
+      <div class="scene" data-s="4">
+        <div class="pnl" style="left:0; top:0; width:1200px; height:380px">
+          <p class="lb">CHECK TAB · ROUND 1 · RUNS BEFORE THE LEAD LOOKS</p>
+          <div class="chk" data-c="0"><span class="s"></span><span class="nm2">Right file?</span><span class="d">Fingerprint matches the PDF sent to check</span></div>
+          <div class="chk" data-c="1"><span class="s"></span><span class="nm2">Right text?</span><span class="d">Matches the approved legend, word for word</span></div>
+          <div class="chk" data-c="2"><span class="s"></span><span class="nm2">Right spec?</span><span class="d">Bleed 3 mm · fonts embedded · barcode found</span></div>
+          <div class="chk" data-c="3"><span class="s"></span><span class="nm2">Right plates?</span><span class="d"><span>9 plates, but the job has 8 colours · peak ink 285% of 300%</span>
+            <span class="plates" id="plates"><i style="background:#00A3E0"></i><i style="background:#E0007A"></i><i style="background:#F5D400"></i><i style="background:#1A1A1A"></i><i style="background:#5A3825"></i><i style="background:#C8102E"></i><i style="background:#B9975B"></i><i style="background:#F4EBDD"></i><i class="x" style="background:#DA291C"></i></span></span></div>
+        </div>
+      </div>
+
+      <!-- 6 lead -->
+      <div class="scene" data-s="5">
+        <div class="pnl r" style="left:0; top:0; width:700px; height:320px">
+          <p class="lb">QC LEAD · SEND BACK</p>
+          <div class="kv"><span class="k">Mistake type</span><span class="v"><span class="tag">Separation</span></span></div>
+          <div class="kv"><span class="k">Note</span><span class="v">Extra spot colour in the lid art. Remove it, keep 8 plates.</span></div>
+          <div class="kv"><span class="k">Goes to</span><span class="v">Back to Mint, in Fix</span></div>
+          <div class="rounds"><i class="on"></i><i></i><i></i></div>
+          <p class="note" style="margin-top:6px">Round 1 of 3. A third fail goes to the manager.</p>
+        </div>
+        <div class="side r" style="left:760px; top:10px; width:440px">
+          <p class="h3">Every fix has a reason</p>
+          <p>Sending back always needs a mistake type. It feeds the brand’s fix history, so the same mistake is caught earlier next time.</p>
+        </div>
+      </div>
+
+      <!-- 7 approve + send -->
+      <div class="scene" data-s="6">
+        <div class="pnl" style="left:0; top:0; width:700px; height:290px">
+          <p class="lb">ROUND 2</p>
+          <div class="chk" data-c2="0"><span class="s"></span><span class="nm2">Right plates?</span><span class="d">8 plates · peak ink 285%</span></div>
+          <div class="chk" data-c2="1"><span class="s"></span><span class="nm2">QC lead</span><span class="d">Approved · 16:30</span></div>
+          <div class="chk" data-c2="2"><span class="s"></span><span class="nm2">Sent</span><span class="d">To the client · 16:42, 18 min early</span></div>
+        </div>
+        <div class="toast" id="toast">
+          <div class="who"><i>S</i>Studio PM · Teams channel</div>
+          <p>OSK-24518 Choco Drops sent, 18 min before due.</p>
+          <p class="note" style="margin-top:6px">Late jobs get an alert; a daily digest lists anything still open.</p>
+        </div>
+      </div>
+
+      <!-- 8 archive -->
+      <div class="scene" data-s="7">
+        <div class="pnl r" style="left:0; top:0; width:760px; height:330px">
+          <p class="lb">PAST JOBS · SEARCH “hazelbrook”</p>
+          <table class="tbl">
+            <thead><tr><th>Job</th><th>Product</th><th>Sent</th><th>Fixes</th></tr></thead>
+            <tbody><tr class="new r" id="newrow"><td class="mono">OSK-24518</td><td>Choco Drops</td><td>Today 16:42</td><td>1 · Separation</td></tr>
+            <tr><td class="mono">OSK-23980</td><td>Choco Drops</td><td>Last month</td><td>1 · Text</td></tr>
+            <tr><td class="mono">OSK-23411</td><td>Hazel Wafer</td><td>2 months ago</td><td>0</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pnl r" style="left:790px; top:0; width:410px; height:330px">
+          <p class="lb">HAZELBROOK · FIXES BY TYPE</p>
+          <div class="hist" id="hist">
+            <div><b style="--h:70px" class="hot"></b>Text</div>
+            <div><b style="--h:46px" class="hot"></b>Sep.</div>
+            <div><b style="--h:22px"></b>Trap</div>
+            <div><b style="--h:12px"></b>Pos.</div>
+          </div>
+          <p class="note" style="margin-top:12px">Next Hazelbrook job: check text and separations first.</p>
+        </div>
+      </div>
+
+      <div class="lanes" id="lanes">
+        <div class="lane"><b>Inbox</b></div><div class="lane"><b>To do</b></div><div class="lane"><b>Doing</b></div><div class="lane"><b>Check</b></div><div class="lane"><b>Fix</b></div><div class="lane"><b>Ready</b></div><div class="lane"><b>Past Jobs</b></div>
+      </div>
+      <div class="job hidden" id="job"><div class="id">OSK-24518</div><div class="nm">Choco Drops</div><div class="mt"><span class="av">M</span><span id="jobMeta">New email</span></div></div>
+
+      <div class="endcard" id="endcard">
+        <div>
+          <p class="h3">That’s one job, end to end.</p>
+          <p>Every step on one board, checked before it goes out, remembered after.</p>
+          <div class="row"><button class="btn" id="replay" type="button">Watch again</button><a class="btn p" href="../">Open the live demo</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctl" id="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 2 4.5 8l6 6z"/></svg></button>
+    <button class="ctl" id="play" type="button" aria-label="Pause"><svg viewBox="0 0 16 16" fill="currentColor" id="playIcon"><path d="M4 2h3v12H4zM9 2h3v12H9z"/></svg></button>
+    <button class="ctl" id="next" type="button" aria-label="Next step"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 2l6 6-6 6z"/></svg></button>
+    <div class="chapters" id="chapters"></div>
+  </div>
+  <div class="caption" aria-live="polite"><span class="n" id="capN">01</span><h2 id="capT">A new job arrives by email</h2><p id="capP"></p></div>
+  <p class="note">All brands, people and jobs are made up. Keys: space to pause, ← → to step.</p>
+</div>
+
+<section class="blk" id="features">
+  <div class="wrap">
+    <h2>Eight parts, one job system</h2>
+    <p class="sub">Built for a packaging prepress studio: operators, QC leads and a manager working through about a hundred artwork jobs a day.</p>
+    <div class="feat">
+      <div class="fc"><p class="n">01 · INTAKE</p><p class="h3">Jobs come in by themselves</p><p>Outlook or IMAP mailbox, job XML files on the NAS, and change notices turned into checklists.</p></div>
+      <div class="fc"><p class="n">02 · LOCAL AI</p><p class="h3">Emails read on site</p><p>Fields filled with a quote as proof, in English or Thai. Unsure jobs wait for a person to review.</p></div>
+      <div class="fc"><p class="n">03 · BOARD</p><p class="h3">Six columns, live</p><p>To do, Doing, Waiting, Check, Fix, Ready. SLA clocks on every card, updated live on every screen.</p></div>
+      <div class="fc"><p class="n">04 · JOB PAGE</p><p class="h3">One job, one page</p><p>A title block with size and due time; brief, QC and files in three tabs.</p></div>
+      <div class="fc"><p class="n">05 · QC CHECKS</p><p class="h3">Checks before every send</p><p>File fingerprint, text vs approved legend, spec check, visual compare, separation plates and TAC%.</p></div>
+      <div class="fc"><p class="n">06 · ARTWORK</p><p class="h3">Text into Illustrator</p><p>The approved text pack goes into named text boxes, with a report of every change.</p></div>
+      <div class="fc"><p class="n">07 · ARCHIVE</p><p class="h3">Past Jobs and Insights</p><p>Search by brand or job number, fix history per brand, QC trends for the lead.</p></div>
+      <div class="fc"><p class="n">08 · TEAM</p><p class="h3">Runs in the studio</p><p>Teams alerts and a daily digest, PIN sign-in, audit log, Docker and backups.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="blk" id="system">
+  <div class="wrap">
+    <h2>One server between the inbox and the operators</h2>
+    <p class="sub">Everything runs on the studio’s own network. Client emails and artwork never leave it.</p>
+    <div class="arch">
+      <div class="col">
+        <span class="mono">WAYS IN</span>
+        <div class="node"><b>Outlook mailbox</b><span>Microsoft 365 or IMAP</span></div>
+        <div class="node"><b>Job XML on the NAS</b><span>read-only folder watcher</span></div>
+        <div class="node"><b>Change notices</b><span>parsed into checklists</span></div>
+      </div>
+      <div class="pipe" aria-hidden="true"></div>
+      <div class="core">
+        <span class="mono">STUDIO PM SERVER</span>
+        <h3>Next.js API · PostgreSQL</h3>
+        <ul>
+          <li>Local AI reads new-job emails (Ollama)</li>
+          <li>Workflow rules: pool, QC rounds, SLA, holds</li>
+          <li>PDF checks with pdf.js and Ghostscript</li>
+          <li>Optimistic locking: two people can’t take one job</li>
+          <li>Live updates to every open board</li>
+        </ul>
+      </div>
+      <div class="pipe" aria-hidden="true"></div>
+      <div class="col">
+        <span class="mono">PEOPLE &amp; TOOLS</span>
+        <div class="node"><b>Studio board</b><span>browser, live for everyone</span></div>
+        <div class="node"><b>Illustrator panel</b><span>jobs and text packs in AI</span></div>
+        <div class="node"><b>Teams alerts</b><span>late jobs, daily digest</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="blk" id="stack">
+  <div class="wrap">
+    <h2>Plain, well-known tools a small studio can run</h2>
+    <div class="stack">
+      <div><b>SERVER</b><span>Next.js 15 · TypeScript</span></div>
+      <div><b>DATA</b><span>PostgreSQL 16 · Prisma</span></div>
+      <div><b>LOCAL AI</b><span>Ollama · Qwen3</span></div>
+      <div><b>PDF</b><span>pdf.js · pdf-lib · Ghostscript</span></div>
+      <div><b>ILLUSTRATOR</b><span>CEP panel · ExtendScript</span></div>
+      <div><b>RUNNING IT</b><span>Docker · Caddy for HTTPS</span></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="note">Studio Prepress Tool Kit · a self-initiated project by Sarayut Rungsawang. Demo data only.</p>
+    <a class="btn p" href="../">Open the live demo</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const SCENES = [
+    { k: 'ARRIVE',   t: 'A new job arrives by email', p: 'A client emails a new carton job. The studio mailbox is watched, so nobody types it in.', lane: 0, meta: 'New email', clock: '13:40', dur: 6500 },
+    { k: 'LOCAL AI', t: 'Local AI reads it, and proves every field', p: 'A model on the studio’s own PC fills the job fields. Every value must quote the email; the unsure one is flagged for a person.', lane: 0, meta: 'AI reading', clock: '13:41', dur: 7500 },
+    { k: 'BOARD',    t: 'It lands on the board, with a clock', p: 'The job goes into To do, the shared pool. Time left is on the card, so a late job shows before it is late.', lane: 1, meta: '3h 20m left', clock: '13:42', dur: 6500 },
+    { k: 'OPERATOR', t: 'An operator takes it and sets the text', p: 'Mint takes the job. In Illustrator, the approved text pack goes into the named text boxes: no retyping.', lane: 2, meta: 'Mint · 3h 05m', clock: '13:55', own: true, dur: 7500 },
+    { k: 'AUTO QC',  t: 'Automated checks run before the lead looks', p: 'File, text and spec pass. The plate check finds 9 plates for an 8-colour job: an extra spot colour slipped in.', lane: 3, meta: 'Mint · 2h 10m', clock: '14:50', own: true, dur: 8000 },
+    { k: 'QC LEAD',  t: 'The lead sends it back, with a reason', p: 'Sending back needs a mistake type. It goes to Fix, back to Mint, and feeds the brand’s fix history.', lane: 4, meta: 'Back · R1', clock: '15:05', own: true, dur: 6500 },
+    { k: 'SEND',     t: 'Fixed, checked again, approved and sent', p: 'Round 2 passes, the lead approves, and it is sent 18 minutes early. The team sees it in Teams.', lane: 5, meta: 'Approved · R2', clock: '16:42', own: true, dur: 7500 },
+    { k: 'ARCHIVE',  t: 'It lands in Past Jobs, so the studio remembers', p: 'Search the brand and see every job and what was fixed. The next Hazelbrook job starts with that history.', lane: 6, meta: 'Sent 16:42', clock: '16:43', dur: 7000 },
+  ];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const stage = $('#stage'), screen = $('#screen'), job = $('#job'), lanes = $$('.lane'), scenes = $$('.scene');
+  const chaps = $('#chapters');
+  let cur = -1, playing = !reduce, timers = [], sceneStart = 0, raf = 0, elapsedBefore = 0, tick = 0;
+
+  // scale the 1280x720 stage to the screen
+  const fit = () => { const w = screen.clientWidth, s = w / 1280; stage.style.transform = `scale(${s})`; screen.style.height = 720 * s + 'px'; };
+  new ResizeObserver(fit).observe(screen); fit();
+
+  SCENES.forEach((sc, i) => {
+    const b = document.createElement('button');
+    b.className = 'chap'; b.type = 'button';
+    b.innerHTML = `<span class="bar"><b></b></span><span>${String(i + 1).padStart(2, '0')} ${sc.k}</span>`;
+    b.setAttribute('aria-label', `Step ${i + 1}: ${sc.t}`);
+    b.onclick = () => go(i, true);
+    chaps.appendChild(b);
+  });
+
+  const laneX = i => 40 + i * ((1200 - 60) / 7 + 10) + 8;
+  const at = (ms, fn) => timers.push(setTimeout(fn, reduce ? 0 : ms));
+  const clear = () => { timers.forEach(clearTimeout); timers = []; clearInterval(tick); };
+
+  function resetScene(el) {
+    $$('.r', el).forEach(x => x.classList.remove('v'));
+    $$('.q', el).forEach(x => x.classList.remove('hit'));
+    $$('.chk', el).forEach(x => x.classList.remove('pass', 'fail'));
+    $$('.tf', el).forEach(x => { x.classList.remove('hot'); x.innerHTML = `<span class="old">${x.dataset.old || x.textContent}</span>`; });
+    $$('.row4', el).forEach(x => x.classList.remove('done'));
+    $$('[data-type]', el).forEach(x => { x.textContent = ''; x.classList.remove('typing'); });
+    ['#meter', '#plates', '#toast', '#hist'].forEach(s => { const n = $(s, el); if (n) n.classList.remove('v'); });
+  }
+  $$('.tf').forEach(x => x.dataset.old = x.textContent);
+
+  function reveal(el, step = 220, start = 150) { $$('.r', el).forEach((x, i) => at(start + i * step, () => x.classList.add('v'))); }
+  function type(el, start) {
+    const full = el.dataset.type; let n = 0;
+    at(start, () => { el.classList.add('typing'); const id = setInterval(() => { el.textContent = full.slice(0, ++n); if (n >= full.length) { clearInterval(id); el.classList.remove('typing'); } }, reduce ? 0 : 28); timers.push(id); if (reduce) { el.textContent = full; } });
+  }
+
+  const PLAY = {
+    0(el) { reveal(el, 260); type($$('[data-type]', el)[0], 1300); type($$('[data-type]', el)[1], 2700);
+            at(3600, () => { const e = $('#env'); e.classList.remove('fly'); void e.offsetWidth; e.classList.add('fly'); });
+            at(4600, () => { job.classList.remove('hidden'); pulse(); }); },
+    1(el) { $$('.q', el).forEach((q, i) => at(500 + i * 650, () => q.classList.add('hit')));
+            $$('.r', el).forEach((r, i) => at(800 + i * 650, () => r.classList.add('v')));
+            at(800 + 4 * 650 + 200, () => $('#meter').classList.add('v')); },
+    2(el) { reveal(el, 300); let s = 3 * 3600 + 20 * 60; const c = $('#countdown');
+            const show = () => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; c.textContent = `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`; };
+            show(); if (!reduce) tick = setInterval(() => { s--; show(); }, 1000); },
+    3(el) { reveal(el, 300, 100);
+            const vals = ['Choco Drops', '125 g', 'Contains milk, hazelnuts', 'Store in a cool, dry place'];
+            $$('.tf', el).forEach((t, i) => at(1300 + i * 900, () => { t.classList.add('hot'); t.textContent = vals[i]; $$('.row4', el)[i].classList.add('done'); at(600, () => t.classList.remove('hot')); })); },
+    4(el) { const rows = $$('.chk', el); const res = ['pass', 'pass', 'pass', 'fail'];
+            rows.forEach((r, i) => at(700 + i * 1200, () => { r.classList.add(res[i]); if (i === 3) $('#plates').classList.add('v'); })); },
+    5(el) { reveal(el, 350); },
+    6(el) { const rows = $$('.chk', el);
+            // card goes back through Check before Ready
+            moveTo(3); at(1100, () => { moveTo(5); pulse(); });
+            rows.forEach((r, i) => at(900 + i * 1000, () => r.classList.add('pass')));
+            at(3800, () => $('#toast').classList.add('v')); },
+    7(el) { reveal(el, 400, 900); at(1600, () => $('#hist').classList.add('v')); },
+  };
+
+  function moveTo(i) { job.style.transform = `translateX(${laneX(i)}px)`; lanes.forEach((l, j) => l.classList.toggle('now', j === i)); }
+  function pulse() { job.classList.remove('pulse'); void job.offsetWidth; job.classList.add('pulse'); }
+
+  function go(i, user) {
+    clear(); $('#endcard').classList.remove('on');
+    if (i < 0) i = 0;
+    if (i >= SCENES.length) { end(); return; }
+    cur = i; const sc = SCENES[i];
+    scenes.forEach((s, j) => { s.classList.toggle('on', j === i); if (j === i) resetScene(s); });
+    $('#stK').textContent = `${String(i + 1).padStart(2, '0')} / 08 · ${sc.k}`;
+    $('#stT').textContent = sc.t; $('#stC').textContent = sc.clock;
+    $('#capN').textContent = String(i + 1).padStart(2, '0'); $('#capT').textContent = sc.t; $('#capP').textContent = sc.p;
+    $('#jobMeta').textContent = sc.meta; job.classList.toggle('owned', !!sc.own);
+    if (i === 0) job.classList.add('hidden'); else job.classList.remove('hidden');
+    if (i !== 6) { moveTo(sc.lane); if (i > 0) at(500, pulse); }
+    $$('.chap', chaps).forEach((c, j) => { c.classList.toggle('done', j < i); c.classList.toggle('cur', j === i); $('.bar b', c).style.width = j < i ? '100%' : '0'; });
+    PLAY[i](scenes[i]);
+    elapsedBefore = 0; sceneStart = performance.now();
+    if (playing) loop();
+    if (user && !playing) $('.bar b', chaps.children[i]).style.width = '100%';
+  }
+  function loop() {
+    cancelAnimationFrame(raf);
+    const step = now => {
+      if (!playing) return;
+      const sc = SCENES[cur], t = elapsedBefore + (now - sceneStart), f = Math.min(1, t / sc.dur);
+      $('.bar b', chaps.children[cur]).style.width = f * 100 + '%';
+      if (f >= 1) { go(cur + 1); return; }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function end() { playing = false; setIcon(); $('#endcard').classList.add('on'); $$('.chap', chaps).forEach(c => { c.classList.add('done'); $('.bar b', c).style.width = '100%'; }); }
+  function setIcon() {
+    $('#playIcon').innerHTML = playing ? '<path d="M4 2h3v12H4zM9 2h3v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>';
+    $('#play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  }
+  function toggle() {
+    if ($('#endcard').classList.contains('on')) { playing = true; setIcon(); go(0); return; }
+    playing = !playing; setIcon();
+    if (playing) { sceneStart = performance.now(); loop(); } else { elapsedBefore += performance.now() - sceneStart; cancelAnimationFrame(raf); }
+  }
+  $('#play').onclick = toggle;
+  $('#prev').onclick = () => go(cur - 1, true);
+  $('#next').onclick = () => go(cur + 1, true);
+  $('#replay').onclick = () => { playing = true; setIcon(); go(0); };
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea')) return;
+    if (e.key === ' ' && !e.target.closest('button, a')) { e.preventDefault(); toggle(); }
+    if (e.key === 'ArrowRight') go(cur + 1, true);
+    if (e.key === 'ArrowLeft') go(cur - 1, true);
+  });
+
+  // pause when the player is off screen, resume when back (only if it was playing)
+  let autoPaused = false;
+  new IntersectionObserver(([en]) => {
+    if (!en.isIntersecting && playing) { autoPaused = true; toggle(); }
+    else if (en.isIntersecting && autoPaused) { autoPaused = false; if (!playing) toggle(); }
+  }, { threshold: .35 }).observe(screen);
+
+  // feature cards rise in on scroll
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('v'); io.unobserve(e.target); } }), { threshold: .2 });
+  $$('.fc').forEach((c, i) => { c.style.transitionDelay = (i % 4) * 80 + 'ms'; io.observe(c); });
+
+  // #step-3 opens the walkthrough at that step (shareable links)
+  const m = location.hash.match(/^#step-([1-8])$/);
+  setIcon(); go(m ? +m[1] - 1 : 0);
+})();
+</script>
+</body>
+</html>
