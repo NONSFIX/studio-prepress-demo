@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noai, noimageai">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Illustrator panel · Studio PM prototype</title>
+<meta name="description" content="Web mock of the Studio PM Illustrator panel: approved text replaced into the artwork, spec check boxes, Send to Check. Fictional job.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles.css">
+<script>try { var t = localStorage.getItem('spm-theme'); if (t) document.documentElement.dataset.spm = t; } catch (e) {}</script>
+<style>
+  body { overflow: auto; }
+  .il { max-width: 1380px; margin: 0 auto; padding: 18px 24px 40px; }
+  .il-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .il-head a.back { color: var(--sub); font-size: 13px; text-decoration: none; }
+  .il-head a.back:hover { color: var(--ink); }
+  .il-head h1 { font-size: 22px; font-weight: 600; margin-top: 2px; }
+  .il-head p { color: var(--sub); font-size: 13px; max-width: 760px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; list-style: none; counter-reset: st; }
+  .steps li { counter-increment: st; font-size: 12.5px; padding: 4px 12px 4px 8px; border-radius: 999px; background: var(--panel); color: var(--sub); display: inline-flex; gap: 7px; align-items: center; }
+  .steps li::before { content: counter(st); font: 500 11px var(--mono); width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--panel2); }
+  .steps li.now { color: var(--ink); box-shadow: inset 0 0 0 1px var(--acc-edge); }
+  .steps li.now::before { background: var(--acc); color: var(--acc-ink); }
+  .steps li.done { color: var(--ok); }
+  .steps li.done::before { content: '✓'; background: var(--ok-soft); color: var(--ok); }
+  .il-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .il-grid { grid-template-columns: 1fr; } }
+  /* the Illustrator window: app chrome stays grey in both themes, like the real app */
+  .win { background: #535353; border-radius: var(--r); overflow: hidden; }
+  .win-bar { display: flex; gap: 10px; align-items: center; padding: 7px 12px; background: #323232; color: #CFCFCF; font: 12px var(--mono); }
+  .win-bar .tab { background: #535353; padding: 3px 10px; border-radius: 4px 4px 0 0; }
+  .win-bar .lay { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .win-bar .lay span { padding: 1px 7px; border-radius: 4px; background: #424242; }
+  .win-bar .lay span.on { background: #6A2C5C; color: #FFD7F5; }
+  .win-bar .lay span.sm { background: #5A2A24; color: #FFD2C8; }
+  .win-body { padding: 26px; }
+  .win svg { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.35); }
+  .win .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; color: #DADADA; font-size: 12px; }
+  .win .legend i { display: inline-block; width: 16px; height: 10px; vertical-align: middle; margin-right: 6px; border: 1.5px solid; }
+  .win .legend i.tc { border-color: #E5007E; background: rgba(229,0,126,.15); }
+  .win .legend i.fl { border-color: #E5322D; }
+  .win .legend i.wn { border-color: #F28C28; border-style: dashed; }
+  /* artwork text: fixed print colours */
+  .f { font-family: Helvetica, Arial, sans-serif; color: #2B1A10; line-height: 1.18; height: 100%; overflow: visible; }
+  .f.name { font-size: 14px; font-weight: 700; }
+  .f.small { font-size: 7px; }
+  .f.net { font-size: 10px; font-weight: 700; }
+  .f.sq { transform-origin: 0 0; white-space: nowrap; }
+  .pick select { min-width: 280px; background: var(--panel); border: 1px solid var(--rule); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--ink); cursor: pointer; }
+  .f mark.tc { background: rgba(229,0,126,.14); color: inherit; outline: .8px solid #E5007E; outline-offset: .5px; }
+  .tcl { font: 600 5px Helvetica, Arial, sans-serif; fill: #E5007E; }
+  .mk rect { fill: none; stroke-width: 1.4; }
+  .mk .fail rect { stroke: #E5322D; }
+  .mk .warn rect { stroke: #F28C28; stroke-dasharray: 4 2; }
+  .mk text { font: 600 6px Helvetica, Arial, sans-serif; }
+  .mk .fail text { fill: #E5322D; }
+  .mk .warn text { fill: #F28C28; }
+  /* the panel */
+  .pn { display: grid; gap: 10px; }
+  .pn .card { background: var(--panel); border-radius: var(--r); padding: 14px 16px; }
+  .pn h2 { font-size: 13.5px; font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .pn .sum { font-size: 13px; font-weight: 600; }
+  .pn .hint { font-size: 12.5px; color: var(--sub); margin-top: 4px; }
+  .pn .warn { font-size: 12.5px; color: var(--wait); margin-top: 4px; }
+  .pn .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .pn ul { list-style: none; }
+  .srcs { display: grid; gap: 4px; margin-top: 8px; font-size: 12px; }
+  .srcs li { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+  .srcs .p { color: var(--sub); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pn details { margin-top: 8px; font-size: 12.5px; }
+  .pn summary { cursor: pointer; font-weight: 500; }
+  .hk1 { margin-top: 8px; }
+  .hk1 .ctx { font-family: var(--mono); font-size: 11.5px; color: var(--sub); margin-top: 2px; word-break: break-word; }
+  .hk1 del { color: #E5322D; background: rgba(229,50,45,.12); }
+  .hk1 ins { color: var(--ok); background: var(--ok-soft); text-decoration: none; }
+  .hk1 del.empty::after, .hk1 ins.empty::after { content: '∅'; opacity: .6; }
+  .rows { display: grid; gap: 6px; margin-top: 8px; }
+  .rows li { font-size: 12.5px; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+  .rows li .d { grid-column: 2; color: var(--sub); font-size: 12px; }
+  .chip.fail { background: rgba(229,50,45,.14); color: #E5322D; }
+  .jobl { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .jobl b { font-family: var(--mono); font-size: 12.5px; }
+  .okmsg:empty { display: none; }
+  .okmsg { font-size: 12.5px; color: var(--ok); margin-top: 6px; }
+  .sent { display: grid; gap: 4px; font-size: 12px; margin-top: 8px; }
+  .sent li { display: flex; justify-content: space-between; gap: 8px; }
+  .sent .h { font-family: var(--mono); color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="il">
+  <header class="il-head">
+    <div>
+      <a class="back" href="../">&larr; Back to the board</a>
+      <h1>Illustrator panel</h1>
+      <p>Web mock of the Studio PM panel inside Illustrator, on the demo's fictional jobs. The operator opens last year's artwork, replaces the text QC approved in the text compare, checks the specs from the job sheet, then sends the files to Check. Same texts and checks as the real panel and server; pick a job to see each stage.</p>
+    </div>
+    <label class="pick"><span class="sr">Job</span><select id="jobSel" class="rolesel"></select></label>
+  </header>
+
+  <ol class="steps" id="steps">
+    <li data-s="load">Load approved text</li>
+    <li data-s="replace">Replace text</li>
+    <li data-s="specs">Check specs</li>
+    <li data-s="finish">Finish (remove marks)</li>
+    <li data-s="send">Send to Check</li>
+  </ol>
+
+  <div class="il-grid">
+    <section class="win" aria-label="Illustrator document">
+      <div class="win-bar"><span class="tab" id="docName"></span><span class="lay" id="layers"></span></div>
+      <div class="win-body">
+        <svg id="art" role="img" aria-label="Artwork, one artboard"></svg>
+        <div class="legend"><span><i class="tc"></i>Text changes (magenta, not printing)</span><span><i class="fl"></i>Spec check: Fail</span><span><i class="wn"></i>Spec check: Warn</span></div>
+      </div>
+    </section>
+
+    <aside class="pn" aria-label="Studio PM panel">
+      <section class="card">
+        <h2>Studio PM <span class="chip ok">Connected</span></h2>
+        <p class="hint" id="signed"></p>
+        <div class="jobl" style="margin-top:8px"><b id="jobNo"></b><span class="chip" id="jobStatus"></span></div>
+        <p class="hint" id="jobName"></p>
+        <div class="acts">
+          <button class="btn s" type="button" id="specs">Check specs</button>
+          <button class="btn s p" type="button" id="send">Send to Check…</button>
+        </div>
+        <div id="sendBox"></div>
+      </section>
+
+      <section class="card" id="copyCard">
+        <h2>Replace approved text</h2>
+        <div id="apprInfo"><p class="hint">Loading the approved text…</p></div>
+        <div id="copyRes" aria-live="polite"></div>
+        <div class="acts">
+          <button class="btn p" type="button" id="apply" disabled>Replace text</button>
+          <button class="btn" type="button" id="finish" title="Remove the magenta review marks (the &quot;Text changes&quot; layer)">Finish</button>
+        </div>
+        <p class="okmsg" id="copyToast" aria-live="polite"></p>
+      </section>
+
+      <section class="card" id="report" aria-live="polite" hidden></section>
+    </aside>
+  </div>
+</div>
+<script src="../data/mock-jobs.js?v=19"></script>
+<script src="../data/mock-review.js?v=7"></script>
+<script src="illustrator.js?v=3"></script>
+</body>
+</html>

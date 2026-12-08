@@ -5,7 +5,7 @@
 
   function createCmdK(ctx) {
     const U = root.SPMUtils;
-    const { esc, fmtDay, tag, ico } = U;
+    const { esc, fmtDay, tag, ico, jobCode } = U;
     const mount = document.getElementById('cmdkRoot');
     if (!mount) return { open() {}, close() {}, openHelp() {}, bindCmdKEvents() {} };
 
@@ -34,7 +34,7 @@
       // 1. Live jobs
       const live = S.jobs.filter((j) => ctx.colOf(j));
       const matchedLive = (q
-        ? live.filter((j) => (j.jobNumber + ' ' + j.jobName + ' ' + j.brand.name + ' ' + (j.assignee ? j.assignee.name : 'pool') + ' ' + ctx.colName(ctx.colOf(j))).toLowerCase().includes(q))
+        ? live.filter((j) => (jobCode(j) + ' ' + j.jobName + ' ' + j.brand.name + ' ' + (j.assignee ? j.assignee.name : 'pool') + ' ' + ctx.colName(ctx.colOf(j))).toLowerCase().includes(q))
         : live.slice().sort((a, b) => ctx.minsLeft(a) - ctx.minsLeft(b))
       ).slice(0, q ? 10 : 6);
 
@@ -44,8 +44,8 @@
         out.push({
           group: q ? 'Live jobs' : 'Urgent / active jobs',
           id: 'job:' + j.id,
-          label: `${j.jobNumber} — ${j.jobName}`,
-          html: `<span class="cmdk-no mono">${esc(j.jobNumber)}</span><span class="cmdk-nm">${esc(j.jobName)}</span>${tag(j.brand)}<span class="cmdk-meta">${esc(col)} · ${esc(who)}</span>`,
+          label: `${jobCode(j)} — ${j.jobName}`,
+          html: `<span class="cmdk-no mono">${esc(jobCode(j))}</span><span class="cmdk-nm">${esc(j.jobName)}</span>${tag(j.brand)}<span class="cmdk-meta">${esc(col)} · ${esc(who)}</span>`,
           run: () => { location.hash = '#job/' + j.id; },
         });
       });
@@ -124,7 +124,7 @@
           ['G then B', 'Go to Board'],
           ['G then P', 'Go to Past Jobs'],
           ['G then I', 'Go to Insights'],
-          ['1 / 2 / 3', 'Switch Job Workspace tabs (Brief / QC / Files)'],
+          ['1 – 4', 'Switch Job Workspace tabs (Review / Brief / QC / Files)'],
           ['J / K', 'Next / Previous job in Job Workspace rail'],
           ['B', 'Back to Board from Job Workspace'],
           ['Esc', 'Close modal, popover, or active form'],
@@ -320,8 +320,10 @@
           if (k === 'b') { e.preventDefault(); location.hash = '#board'; return; }
           if (k === 'j') { e.preventDefault(); stepJobRail(1); return; }
           if (k === 'k') { e.preventDefault(); stepJobRail(-1); return; }
-          if (k === '1' || k === '2' || k === '3') {
-            const tabKey = k === '1' ? 'brief' : k === '2' ? 'qc' : 'files';
+          if (k === '1' || k === '2' || k === '3' || k === '4') {
+            const hasReview = !!ctx.view.querySelector('.jws-tabs [data-jtab="review"]');
+            const keys = hasReview ? ['review', 'brief', 'qc', 'files'] : ['brief', 'qc', 'files'];
+            const tabKey = keys[Number(k) - 1];
             const btnTab = ctx.view.querySelector(`.jws-tabs [data-jtab="${tabKey}"]`);
             if (btnTab) { e.preventDefault(); btnTab.click(); }
           }

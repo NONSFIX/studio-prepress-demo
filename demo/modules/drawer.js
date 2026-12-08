@@ -5,7 +5,7 @@
 
   function createDrawer(ctx) {
     const U = root.SPMUtils;
-    const { esc, clone, bkk, hhmm, dayOf, fmtDay, cap, dur, thb, fmtBytes, tag, ico, bkkIso, hashBrowserFile, download, CATS, PRINTS, PROGS, WAITON, LEADW, WD } = U;
+    const { esc, clone, bkk, hhmm, dayOf, fmtDay, cap, dur, thb, fmtBytes, tag, ico, bkkIso, hashBrowserFile, download, CATS, PRINTS, PROGS, WAITON, LEADW, WD, jobCode } = U;
     const M = ctx.M, A = ctx.A, O = ctx.O;
 
     function lidShot() {
@@ -21,17 +21,142 @@
       </svg>`;
     }
 
+    const PAST_ORIGIN_RANK = { ref: 0, item: 1, brand: 2 };
+    const PAST_ORIGIN_META = {
+      ref: { label: 'Ref job', cls: 'acc' },
+      item: { label: 'Same item', cls: 'wait' },
+      brand: { label: 'Brand', cls: '' },
+    };
+
+    function itemCodesOf(j) {
+      const out = new Set();
+      const mat = j && j.jobSheet && j.jobSheet.materialNo;
+      if (mat) out.add(String(mat).trim().toUpperCase());
+      for (const m of String((j && j.jobName) || '').match(/\b\d{6,9}\b/g) || []) out.add(m);
+      return [...out];
+    }
+
+    function localPastChecklist(j) {
+      const S = ctx.getState();
+      const jobs = S.jobs || [];
+      const parent = j.parentJob && jobs.find((x) => (j.parentJob.id && x.id === j.parentJob.id) || x.jobNumber === j.parentJob.jobNumber);
+      const codes = new Set(itemCodesOf(j));
+      const seenId = new Set();
+      const raw = [];
+      const pushQc = (srcJob, why, origin) => {
+        for (const r of srcJob.qcHistory || []) {
+          if (r.result !== 'fix') continue;
+          const id = `${srcJob.jobNumber}|${r.at}`;
+          if (seenId.has(id)) continue;
+          seenId.add(id);
+          raw.push({
+            key: `local:qc:${id}`,
+            title: `${r.types && r.types.length ? r.types.join(', ') : 'Fix'}${r.note ? `: ${r.note.slice(0, 140)}` : ''}`,
+            source: `QC on ${srcJob.jobNumber} (${why})`,
+            detail: `${srcJob.jobName}${r.round ? ` · round ${r.round}` : ''} · ${r.by}`,
+            origin,
+            at: r.at || '',
+          });
+        }
+      };
+      if (parent) {
+        pushQc(parent, 'ref job', 'ref');
+        for (const c of parent.changes || []) {
+          raw.push({
+            key: `local:refch:${c.at}|${c.summary}`,
+            title: c.summary,
+            source: `Client change on ref ${parent.jobNumber}`,
+            detail: c.detail || '',
+            origin: 'ref',
+            at: c.at || '',
+          });
+        }
+        for (const f of parent.files || []) {
+          if (f.kind !== 'client corrections') continue;
+          raw.push({
+            key: `local:refcorr:${f.name}`,
+            title: `The client sent corrections on the ref: ${f.name}`,
+            source: `Client corrections on ref ${parent.jobNumber}`,
+            detail: 'Check the same points on this job.',
+            origin: 'ref',
+            at: f.at || '',
+          });
+        }
+      }
+      const rest = jobs.filter((x) => x.id !== j.id && (!parent || x.id !== parent.id));
+      if (codes.size) {
+        for (const x of rest) if (itemCodesOf(x).some((c) => codes.has(c))) pushQc(x, 'same item code', 'item');
+      }
+      const lastFixAt = (x) => (x.qcHistory || []).filter((r) => r.result === 'fix').reduce((m, r) => (r.at > m ? r.at : m), '');
+      const brandJobs = rest
+        .filter((x) => x.brand && j.brand && x.brand.id === j.brand.id && (x.qcHistory || []).some((r) => r.result === 'fix'))
+        .sort((a, b) => lastFixAt(b).localeCompare(lastFixAt(a)))
+        .slice(0, 5);
+      for (const x of brandJobs) pushQc(x, 'same brand', 'brand');
+      let brandN = 0;
+      for (const f of S.brandFixes || []) {
+        if (!j.brand || f.brand !== j.brand.id || f.job === j.jobNumber || brandN >= 5) continue;
+        if (seenId.has(`${f.job}|${f.at}`)) continue;
+        brandN++;
+        raw.push({
+          key: `local:brand:${f.job}|${f.at}|${f.type}`,
+          title: `${f.type}: ${String(f.note || '').slice(0, 140)}`,
+          source: `Brand fix on ${f.job}`,
+          detail: `${j.brand.name} · ${f.by}`,
+          origin: 'brand',
+          at: f.at || '',
+        });
+      }
+      raw.sort((a, b) => (PAST_ORIGIN_RANK[a.origin] ?? 9) - (PAST_ORIGIN_RANK[b.origin] ?? 9) || (b.at || '').localeCompare(a.at || ''));
+      const seenTitle = new Set();
+      const out = [];
+      const decs = j.reviewDecisions || {};
+      for (const it of raw) {
+        const norm = it.title.trim().toLowerCase().replace(/\s+/g, ' ');
+        if (seenTitle.has(norm)) continue;
+        seenTitle.add(norm);
+        const dec = decs[it.key];
+        out.push({ ...it, checked: !!(dec && dec.decision === 'accept'), decision: dec });
+        if (out.length >= 6) break;
+      }
+      return out;
+    }
+
+    function pastItemsFor(j) {
+      const S = ctx.getState();
+      const rvc = S.reviews && S.reviews[j.id];
+      if (ctx.hasReview(j) && rvc && rvc.data && Array.isArray(rvc.data.pastChecklist)) return rvc.data.pastChecklist;
+      if (ctx.hasReview(j) && rvc && rvc.busy) return [];
+      return localPastChecklist(j);
+    }
+
     function checksFor(j) {
-      const seenNote = new Set();
-      const brandChecks = ctx.getState().brandFixes.filter((f) => f.brand === j.brand.id).filter((f) => !seenNote.has(f.note) && seenNote.add(f.note)).slice(0, 4)
-        .map((f) => ({ t: 'Not again: ' + f.note.charAt(0).toLowerCase() + f.note.slice(1), s: f.job + ' · ' + f.type }));
+      const past = pastItemsFor(j).map((it) => ({
+        id: it.key,
+        pastKey: it.key,
+        group: 'past',
+        t: it.title,
+        s: it.source,
+        origin: it.origin || 'brand',
+        checkedInReview: it.opChecked !== undefined ? !!it.opChecked : !!it.checked,
+        decision: it.decision || null,
+        stages: it.stages || null,
+      }));
       return [
-        { t: 'Text matches latest legend', s: 'All pack languages' },
-        { t: 'Barcodes scan & match job sheet', s: '' },
-        { t: 'Current cutter version', s: '' },
-        ...brandChecks,
+        { id: 'core:0', group: 'core', t: 'Text matches latest legend', s: 'All pack languages' },
+        { id: 'core:1', group: 'core', t: 'Barcodes scan & match job sheet', s: '' },
+        { id: 'core:2', group: 'core', t: 'Current cutter version', s: '' },
+        ...past,
       ];
     }
+
+    const tickedCheck = (it, x) => (Object.prototype.hasOwnProperty.call(x.ticks, it.id) ? !!x.ticks[it.id] : !!it.checkedInReview);
+    const tickedPastKeys = (j, x) => checksFor(j).filter((it) => it.pastKey && tickedCheck(it, x)).map((it) => it.pastKey);
+    const parsedChecklistFor = (j, x) => {
+      if (x && x.checklistReport) return x.checklistReport;
+      const sc = j && j.folderScan && j.folderScan.qcChecklist;
+      return sc && sc.status !== 'blank' ? sc : null;
+    };
 
     const outFiles = (j) => [j.jobNumber + '_print.pdf', j.jobNumber + '_preview.pdf', j.jobNumber + '_separations.pdf'];
     const ASKS = ['Legend', 'QR / barcode', 'Image', 'Text / translation', 'Cutter', 'Other'];
@@ -114,10 +239,18 @@
       const S = ctx.getState(), r = wsRoot();
       const f = S.flow, x = S.fx, note = (r.querySelector('#flowNote') || {}).value || '';
       if (f === 'check') {
-        const n = checksFor(j).length;
+        const rvBusy = !!(ctx.hasReview(j) && S.reviews && S.reviews[j.id] && S.reviews[j.id].busy && !S.reviews[j.id].data);
+        if (rvBusy) return false;
+        const items = checksFor(j);
         const cfStale = x.cfAi && x.cfPdf && Date.parse(x.cfPdf.modifiedAt) < Date.parse(x.cfAi.modifiedAt);
         const cfMissing = ctx.API && M.demoMode === false && (!x.cfAi || !x.cfPdf);
-        return !ctx.unseen(j).length && Object.values(x.ticks).filter(Boolean).length === n && x.pdf === 'valid' && !cfStale && !cfMissing;
+        const qcc = ctx.API ? parsedChecklistFor(j, x) : null;
+        const pdfOk = x.chkBusy
+          ? false
+          : qcc
+            ? qcc.status === 'pass'
+            : (ctx.API && M.demoMode === false ? false : x.pdf === 'valid');
+        return !ctx.unseen(j).length && items.every((it) => tickedCheck(it, x)) && pdfOk && !cfStale && !cfMissing;
       }
       if (f === 'edit') return !!((r.querySelector('#ej-name') || {}).value || '').trim();
       if (f === 'aifix') return !!((r.querySelector('#ai-no') || {}).value || '').trim() && !!((r.querySelector('#ai-name') || {}).value || '').trim();
@@ -133,12 +266,53 @@
       const btns = (label) => `<div class="act"><button class="btn p" type="button" data-act="flowgo" disabled>${label}</button><button class="btn" type="button" data-act="cancel">Cancel</button></div>`;
       if (S.flow === 'check') {
         const items = checksFor(j), blocked = ctx.unseen(j).length, pdf = x.pdf || 'valid';
-        const pdfStatus = pdf === 'valid'
-          ? `<div class="pdfres ok"><div class="row2"><span>Checklist PDF</span><span>✓ ${esc(j.jobNumber)} · signed by ${esc(ME.name)} · 14/14</span></div></div>`
-          : pdf === 'unsigned'
-            ? `<div class="pdfres bad"><b>Refused — signature missing (13/14 boxes)</b></div>`
-            : `<div class="pdfres bad"><b>Refused — PDF says NRD-23877, expected ${esc(j.jobNumber)}</b></div>`;
-        const demoRefuse = M.demoMode !== false
+        const coreItems = items.filter((it) => it.group === 'core');
+        const pastItems = items.filter((it) => it.group === 'past');
+        const pastDone = pastItems.filter((it) => tickedCheck(it, x)).length;
+        const rvBusy = !!(ctx.hasReview(j) && S.reviews && S.reviews[j.id] && S.reviews[j.id].busy && !S.reviews[j.id].data);
+        const renderCoreRow = (it) => `<label class="check"><input type="checkbox" data-tick="${esc(it.id)}"${tickedCheck(it, x) ? ' checked' : ''}><span>${esc(it.t)}${it.s ? `<small>${esc(it.s)}</small>` : ''}</span></label>`;
+        const renderPastRow = (it) => {
+          const om = PAST_ORIGIN_META[it.origin] || PAST_ORIGIN_META.brand;
+          const note = it.checkedInReview ? ' · <b class="cfok">✓ Checked in Review</b>' : '';
+          return `<label class="check check-past"><input type="checkbox" data-tick="${esc(it.id)}"${tickedCheck(it, x) ? ' checked' : ''}><span><span class="chk-head"><span class="chip${om.cls ? ' ' + om.cls : ''}">${om.label}</span><b>${esc(it.t)}</b></span><small>${esc(it.s)}${note}</small></span></label>`;
+        };
+        const pastBlock = pastItems.length
+          ? `<div class="chk-sub"><span>Past mistakes to watch</span><span class="mono" data-past-cnt>${pastDone}/${pastItems.length}</span></div>` + pastItems.map(renderPastRow).join('')
+          : rvBusy ? `<div class="chk-sub"><span>Past mistakes to watch</span><span class="muted">Loading…</span></div>` : '';
+        const qcc = ctx.API ? parsedChecklistFor(j, x) : null;
+        const blankScan = ctx.API && !qcc && j.folderScan && j.folderScan.qcChecklist && j.folderScan.qcChecklist.status === 'blank' ? j.folderScan.qcChecklist : null;
+        let pdfStatus = '';
+        if (ctx.API && x.chkBusy) {
+          pdfStatus = `<div class="pdfres"><div class="row2"><span>Checklist PDF</span><span>Checking ${esc(x.chkName || 'PDF')}…</span></div></div>`;
+        } else if (ctx.API && x.chkErr) {
+          pdfStatus = `<div class="pdfres bad"><b>Refused — ${esc(x.chkErr)}</b></div>`;
+        } else if (qcc) {
+          const ao = (qcc.stages && qcc.stages[0]) || { role: 'A/O', checked: 0, total: 0, signed: false };
+          if (qcc.status === 'pass') {
+            pdfStatus = `<div class="pdfres ok"><div class="row2"><span>${esc(qcc.fileName)}</span><span>✓ ${esc(qcc.foundJobNumber || j.jobNumber)} · ${esc(ao.role)} ${ao.checked}/${ao.total}${ao.signed ? ` · signed${ao.signer ? ' by ' + esc(ao.signer) : ''}` : ''}</span></div></div>`;
+          } else if (qcc.status === 'blank') {
+            pdfStatus = `<div class="pdfres bad"><b>Refused — ${esc(qcc.fileName)} is a blank template (${ao.checked}/${ao.total} boxes, unsigned). Fill &amp; sign it in Acrobat first.</b></div>`;
+          } else {
+            pdfStatus = `<div class="pdfres bad"><b>Refused — ${esc((qcc.reasons && qcc.reasons.length) ? qcc.reasons.join(' ') : `${ao.role} ${ao.checked}/${ao.total} incomplete`)}</b></div>`;
+          }
+        } else if (ctx.API && M.demoMode === false) {
+          pdfStatus = blankScan
+            ? `<div class="pdfres bad"><b>Blank template in folder (${esc(blankScan.fileName)}) — fill &amp; sign in Acrobat, then upload above or click Rescan folder.</b></div>`
+            : `<div class="pdfres bad"><b>No signed QC checklist PDF found yet — upload it above${j.nasFolderPath ? ' or click Rescan folder' : ''}.</b></div>`;
+        } else {
+          pdfStatus = pdf === 'valid'
+            ? `<div class="pdfres ok"><div class="row2"><span>Checklist PDF</span><span>✓ ${esc(j.jobNumber)} · signed by ${esc(ME.name)} · 14/14</span></div></div>`
+            : pdf === 'unsigned'
+              ? `<div class="pdfres bad"><b>Refused — signature missing (13/14 boxes)</b></div>`
+              : `<div class="pdfres bad"><b>Refused — PDF says NRD-23877, expected ${esc(j.jobNumber)}</b></div>`;
+        }
+        const chkHeader = ctx.API
+          ? `<div class="arthdr" style="margin-bottom:6px"><span class="flabel" style="margin:0">Signed QC checklist PDF</span><div class="artbtns">` +
+            `<label class="btn s"><input type="file" data-chkpdf accept=".pdf,application/pdf" hidden>${ico('plus', 13)}${x.chkBusy ? 'Checking…' : qcc ? 'Replace PDF…' : 'Upload checklist PDF…'}</label>` +
+            (j.nasFolderPath ? `<button class="btn s" type="button" data-act="rescan"${S.rescanBusy === j.id ? ' disabled' : ''}>${S.rescanBusy === j.id ? 'Scanning…' : 'Rescan folder'}</button>` : '') +
+            `</div></div>`
+          : '';
+        const demoRefuse = M.demoMode !== false && !qcc
           ? `<details class="demo-refuse"${pdf !== 'valid' ? ' open' : ''}><summary>Demo: test PDF refusal</summary><div class="choices" role="group" aria-label="Checklist PDF test">${[['valid', 'Signed (valid)'], ['unsigned', 'Unsigned'], ['wrongno', 'Wrong job no']].map(([k, l]) => `<button class="choice" type="button" data-pdf="${k}" aria-pressed="${pdf === k}">${l}</button>`).join('')}</div></details>`
           : '';
         const cfStale = x.cfAi && x.cfPdf && Date.parse(x.cfPdf.modifiedAt) < Date.parse(x.cfAi.modifiedAt);
@@ -150,8 +324,8 @@
           `</div>` : '';
         return `<div class="box jws-flow" id="flow"><h3>${ico('check', 15)}Self-check &amp; signed PDF</h3>` +
           (blocked ? `<p class="warnline">${ico('warn', 14)}Mark change as seen first.</p>` : '') +
-          items.map((it, i) => `<label class="check"><input type="checkbox" data-tick="${i}"${x.ticks[i] ? ' checked' : ''}><span>${esc(it.t)}${it.s ? `<small>${esc(it.s)}</small>` : ''}</span></label>`).join('') +
-          `<div class="pdfbox">${pdfStatus}${demoRefuse}</div>` + cfBox + btns('Send to check') + '</div>';
+          coreItems.map(renderCoreRow).join('') + pastBlock +
+          `<div class="pdfbox">${chkHeader}${pdfStatus}${demoRefuse}</div>` + cfBox + btns('Send to check') + '</div>';
       }
       if (S.flow === 'aifix') {
         const em = j.sourceEmail, low = j.lowConfidenceFields || [];
@@ -213,9 +387,19 @@
       const f = S.flow, x = S.fx, note = ((r.querySelector('#flowNote') || {}).value || '').trim();
       if (ctx.API) return ctx.runFlowServer(j, f, x, note, r);
       if (f === 'check') {
+        const items = checksFor(j);
+        const pastChecked = items.filter((it) => it.pastKey && tickedCheck(it, x));
+        if (pastChecked.length) {
+          j.reviewDecisions = Object.assign({}, j.reviewDecisions || {});
+          for (const it of pastChecked) {
+            if (!j.reviewDecisions[it.pastKey]) {
+              j.reviewDecisions[it.pastKey] = { decision: 'accept', by: ME.name, role: ME.role, at: ctx.NOW.toISOString(), title: it.t, note: 'Checked in self-check' };
+            }
+          }
+        }
         if (j.status === 'IN_PROGRESS') j.workedMin = Math.max(0, Math.round((ctx.NOW - new Date(S.startAt[j.id] || j.startedAt || j.updatedAt)) / 60000));
         j.status = 'QC_PENDING'; j.fixing = false;
-        ctx.log(j, 'Self-checked (' + checksFor(j).length + ' items) + signed PDF verified (14/14), sent to QC');
+        ctx.log(j, 'Self-checked (' + items.length + ' items' + (pastChecked.length ? ', ' + pastChecked.length + ' past mistakes checked' : '') + ') + signed PDF verified (14/14), sent to QC');
         return ctx.done(j, 'check');
       }
       if (f === 'aifix') {
@@ -286,13 +470,111 @@
 
     function defaultJobTab(j) {
       const k = ctx.colOf(j);
-      return (k === 'check' || k === 'ready') ? 'qc' : 'brief';
+      if (k === 'check' || k === 'ready') return 'qc';
+      return ctx.hasReview(j) && (k === 'todo' || k === 'doing') ? 'review' : 'brief';
     }
 
     function activeJobTab(j) {
       const S = ctx.getState();
       S.jtab = S.jtab || {};
       return S.jtab[j.id] || defaultJobTab(j);
+    }
+
+    const RV_LEVEL = {
+      fail: ['Fail', 'bad'], sure: ['Sure', 'ok'], warn: ['Warn', 'acc'], likely: ['Likely', 'acc'],
+      maybe: ['Check', 'wait'], info: ['Read', ''], past: ['Past', 'wait'],
+    };
+    const RV_CALL = { accept: 'Accepted', reject: 'Rejected', flag: 'Flagged' };
+    const RV_VERBS = {
+      past: { accept: ['Checked', 'Checked'], reject: ['Not relevant', 'Marked not relevant'], flag: ['Flag', 'Flagged'], rejectPh: 'Why not relevant? (optional)' },
+      checks: { accept: ['Done', 'Marked done'], reject: ['Ignore', 'Ignored'], flag: ['Flag', 'Flagged'], rejectPh: 'Why ignore? (optional)' },
+      in: { accept: ['Done', 'Marked done'], reject: ['Ignore', 'Ignored'], flag: ['Flag', 'Flagged'], rejectPh: 'Why ignore? (optional)' },
+      def: { accept: ['Accept', 'Accepted'], reject: ['Reject', 'Rejected'], flag: ['Flag', 'Flagged'], rejectPh: 'Why is it wrong? (optional)' },
+    };
+
+    const RV_STAGE_LBL = { op: 'Operator', qc: 'QC' };
+    const rvStagesOf = (f) => (f && f.stages && (f.stages.op || f.stages.qc) ? f.stages : (f && f.decision ? { [f.decision.role === 'OPERATOR' ? 'op' : 'qc']: f.decision } : {}));
+    const rvMyStageOf = (d, ME) => (d && d.myStage) || (ME && ME.role === 'OPERATOR' ? 'op' : 'qc');
+    const rvMyCallOf = (d, f, ME) => (Object.prototype.hasOwnProperty.call(f, 'myDecision') ? (f.myDecision || null) : (rvStagesOf(f)[rvMyStageOf(d, ME)] || null));
+
+    /** The Review tab (slice 49 + slice 63 separate Operator/QC stages): findings by group, each with its source and level, and per-stage calls. */
+    function renderReview(j, rv, S) {
+      if (rv.err) return `<section class="panel"><p class="empty"><b>Could not load the review:</b> ${esc(rv.err)}</p></section>`;
+      const d = rv.data;
+      if (!d) return '<section class="panel"><p class="empty">Gathering what the checks found…</p></section>';
+      const ME = ctx.getMe();
+      const can = ctx.isLead() || (j.assignee && j.assignee.id === ME.id);
+      const hide = !!(S.rvHide && S.rvHide[j.id]);
+      const myStage = rvMyStageOf(d, ME), otherStage = myStage === 'op' ? 'qc' : 'op';
+      const c = d.myCounts || d.counts;
+      const otherC = d.stageCounts && d.stageCounts[otherStage];
+      const cmpAll = d.findings.filter((f) => f.group === 'changes' && f.change);
+      const cmpOpen = cmpAll.filter((f) => !rvMyCallOf(d, f, ME)).length;
+      const otherOpen = c.open - cmpOpen;
+      const openBreak = cmpAll.length ? ` <span class="muted">(${cmpOpen} in text compare · ${otherOpen} other)</span>` : '';
+      const otherSum = otherC && (otherC.accept || otherC.reject || otherC.flag)
+        ? `<span class="muted">${RV_STAGE_LBL[otherStage]}: ${otherC.accept} accepted · ${otherC.reject} rejected · ${otherC.flag} flagged · ${otherC.open} open</span>`
+        : '';
+      const head = `<section class="panel rv-head"><h2 class="h3">Job review</h2>` +
+        `<div class="rv-stage-bar"><p class="rv-sum" style="margin:0"><span class="chip">${RV_STAGE_LBL[myStage]} calls</span> <b>${c.open}</b> to decide${openBreak} · ${c.accept} accepted · ${c.reject} rejected · ${c.flag} flagged <span class="muted">of ${c.total}</span></p>${otherSum}</div>` +
+        `<p class="muted rv-note">What the automatic steps found on this job: where each line came from and how sure it is. Operator and QC calls are tracked separately so QC checks never overwrite or undo the operator's call. Changes from the old PDF: anyone signed in decides them on the text compare.${can ? '' : ' The other findings: the job\'s operator, QC or a Manager.'}</p>` +
+        (c.total ? `<label class="rv-hide"><input type="checkbox" data-rvhide${hide ? ' checked' : ''}> Hide my decided</label>` : '') + `</section>`;
+      const groups = Object.keys(d.groups).map((g) => {
+        const every = d.findings.filter((f) => f.group === g);
+        // changes from the old PDF are decided on the text compare page (slice 52): one line here
+        const chg = g === 'changes' ? every.filter((f) => f.change) : [];
+        const all = chg.length ? every.filter((f) => !f.change) : every;
+        const list = hide ? all.filter((f) => !rvMyCallOf(d, f, ME)) : all;
+        if (!every.length) return '';
+        const open = all.filter((f) => !rvMyCallOf(d, f, ME)).length;
+        const cOpen = chg.filter((f) => !rvMyCallOf(d, f, ME)).length, cBy = (k) => chg.filter((f) => { const md = rvMyCallOf(d, f, ME); return md && md.decision === k; }).length;
+        const cmpLine = chg.length ? `<div class="rvf rv-cmp"><div class="rvf-main"><div class="rvf-t"><span class="rvf-title"><b>${chg.length} change${chg.length > 1 ? 's' : ''}</b> from the old PDF (${RV_STAGE_LBL[myStage]}): ${cOpen ? `<b>${cOpen} open</b> · ` : ''}${cBy('accept')} accepted · ${cBy('reject')} rejected · ${cBy('flag')} flagged</span></div>` +
+          `<div class="rvf-src muted">Old words beside the new copy, with the PDF where OCR read them. Operator and QC calls stay separate on each change.</div></div>` +
+          `<div class="rvf-acts"><a class="btn s${cOpen ? ' p' : ''}" href="#compare/${esc(j.id)}">Open text compare</a>${!ctx.API ? '<a class="btn s" href="illustrator/?job=' + esc(j.id) + '">Illustrator panel ↗</a>' : ''}</div></div>` : '';
+        const verbs = RV_VERBS[g] || RV_VERBS.def;
+        const rows = list.map((f) => {
+          const lv = RV_LEVEL[f.level] || [f.level, ''];
+          const myDec = rvMyCallOf(d, f, ME);
+          const myCall = myDec && myDec.decision;
+          const stages = rvStagesOf(f);
+          const editing = S.rvNote && S.rvNote.jobId === j.id && S.rvNote.key === f.key;
+          const btn = (k) => `<button class="btn s rv-${k}" type="button" data-act="rvcall" data-key="${esc(f.key)}" data-call="${k}" aria-pressed="${myCall === k}"${can ? '' : ' disabled'}>${verbs[k][0]}</button>`;
+          const stageHtml = (() => {
+            const pills = [];
+            ['op', 'qc'].forEach((sk) => {
+              const dec = stages[sk];
+              if (!dec) return;
+              const who = sk === 'qc' && dec.role === 'MANAGER' ? 'Manager' : RV_STAGE_LBL[sk];
+              pills.push(`<span class="rv-st rv-st-${dec.decision}${sk !== myStage ? ' rv-st-other' : ''}"><b>${esc(who)}</b> ${verbs[dec.decision][1]} by ${esc(dec.by)} · ${hhmm(dec.at)}${dec.note ? ` — ${esc(dec.note)}` : ''}</span>`);
+            });
+            if (stages.op && stages.qc && stages.op.decision !== stages.qc.decision) pills.push('<span class="chip bad">Different calls</span>');
+            return pills.length ? `<div class="rv-stages">${pills.join('')}</div>` : '';
+          })();
+          return `<div class="rvf${myCall ? ' decided rv-is-' + myCall : ''}">` +
+            `<div class="rvf-main"><div class="rvf-t"><span class="chip ${lv[1]}">${lv[0]}</span>${f.ocr ? ' <span class="chip wait" title="Read by OCR: check the PDF before trusting it">OCR</span>' : ''} <span class="rvf-title">${esc(f.title)}</span></div>` +
+            (f.context ? `<div class="rvf-ctx">${esc(f.context).replace(/\[\[/g, '<mark>').replace(/\]\]/g, '</mark>')}</div>` : '') +
+            `<div class="rvf-src muted">${esc(f.source)}${f.at ? ` · ${fmtDay(dayOf(f.at))} ${hhmm(f.at)}` : ''}</div>` +
+            (f.detail ? `<details class="rvf-d"><summary>Details</summary><pre>${esc(f.detail)}</pre></details>` : '') +
+            stageHtml +
+            (editing ? `<div class="rvf-note"><input class="field" id="rvNoteIn" maxlength="500" placeholder="${S.rvNote.call === 'reject' ? verbs.rejectPh : 'What to check? (optional)'}"><button class="btn s p" type="button" data-act="rvsave">${verbs[S.rvNote.call][0]}</button><button class="btn s" type="button" data-act="rvcancel">Cancel</button></div>` : '') +
+            `</div><div class="rvf-acts" role="group" aria-label="Your ${RV_STAGE_LBL[myStage]} call on ${esc(f.title)}">${btn('accept')}${btn('reject')}${btn('flag')}</div></div>`;
+        }).join('');
+        const tot = all.length + chg.length, opn = open + cOpen;
+        return `<section class="panel rv-group"><h3 class="h3">${esc(d.groups[g])} <span class="mono">${opn ? opn + ' open · ' : ''}${tot}</span></h3>${cmpLine}${rows || (cmpLine ? '' : '<p class="empty" style="padding:4px 0">All decided.</p>')}</section>`;
+      }).join('');
+      const earlier = d.earlier.length
+        ? `<details class="panel rv-earlier"><summary>${d.earlier.length} call${d.earlier.length > 1 ? 's' : ''} on findings no longer listed</summary>` +
+          d.earlier.map((e) => `<div class="fixrow"><b>${RV_CALL[e.decision]}</b> · ${esc(e.title)}<br><small>${esc(e.by)} · ${fmtDay(dayOf(e.at))} ${hhmm(e.at)}${e.note ? ` — ${esc(e.note)}` : ''}</small></div>`).join('') + `</details>`
+        : '';
+      return head + (groups || '<section class="panel"><p class="empty">Nothing found yet.</p></section>') + earlier;
+    }
+
+    function postReview(j, key, decision, note) {
+      const S = ctx.getState(), ME = ctx.getMe();
+      return ctx.RV.req('POST', '/api/jobs/' + encodeURIComponent(j.id) + '/review', { key, decision, note: note || '' })
+        .then((d) => { S.reviews[j.id] = { version: d.version, userId: ME.id, data: d }; return ctx.reload(); })
+        .then(() => ctx.render())
+        .catch((err) => { ctx.toast('Review: ' + esc(err.message)); delete S.reviews[j.id]; ctx.render(); });
     }
 
     /** Render Full-Page Job Workspace inside #view (Slice 33). */
@@ -313,7 +595,7 @@
         `<div class="jws-rail-hdr"><span>${k ? esc(ctx.colName(k)) : 'Live jobs'}</span><span class="mono">${railList.length}</span></div>` +
         `<div class="jws-rail-list">${railList.map((y) =>
           `<a class="jws-item${y.id === j.id ? ' active' : ''}" href="#job/${y.id}"${y.id === j.id ? ' aria-current="page"' : ''}>` +
-          `<div class="t"><span class="mono">${esc(y.jobNumber)}</span>${ctx.leftHtml(y)}</div>` +
+          `<div class="t"><span class="code mono">${esc(jobCode(y))}</span>${ctx.leftHtml(y)}</div>` +
           `<div class="nm">${esc(y.jobName)}</div>` +
           `<div class="sub">${tag(y.brand)}<span>${y.assignee ? esc(y.assignee.name) : 'Pool'}</span></div></a>`
         ).join('')}</div></aside>`;
@@ -325,10 +607,11 @@
         ? `<div class="dimline mono"><span>${j.cutterWmm} × ${j.cutterHmm} mm</span><i></i></div>`
         : '<span class="muted">–</span>';
       const titleBlock = `<section class="tb jws-tb" aria-label="Job title block">` +
-        `<div class="tb-main"><div class="hrow"><span class="mono">${esc(j.jobNumber)} · v${j.version || 1}</span>` +
+        `<div class="tb-main"><div class="hrow"><span class="mono">v${j.version || 1}</span>` +
         `<span class="chip${k === 'fix' ? ' acc' : k === 'ready' ? ' ok' : ''}">${esc(where)}</span>` +
         (j.urgency === 'URGENT' ? '<span class="chip acc">Urgent</span>' : '') + `</div>` +
-        `<h1 class="title" id="dTitle" tabindex="-1">${esc(j.jobName)}</h1>` +
+        `<h1 class="title mono" id="dTitle" tabindex="-1">${esc(jobCode(j))}</h1>` +
+        `<p class="tb-name">${esc(j.jobName)}</p>` +
         `<div class="chips" style="margin-top:6px">${tag(j.brand)}<span class="chip">${esc(j.client.name)}</span></div></div>` +
         `<div><small>Operator</small><b>${j.assignee ? esc(j.assignee.name) : 'Pool'}</b><small style="margin-top:6px">Type · App</small><span>${esc(j.category)} · ${esc(j.program || 'Illustrator')}</span></div>` +
         `<div><small>Print</small><b>${esc(j.printType || '–')}</b><small style="margin-top:6px">Cutter size</small>${dimHtml}</div>` +
@@ -345,7 +628,19 @@
         ? `<span class="chip${readiness.overall.state === 'ok' ? ' ok' : readiness.overall.state === 'bad' ? ' bad' : readiness.overall.state === 'wait' ? ' wait' : ''}">${esc(readiness.overall.label)}</span>`
         : '';
       const revItems = S.rev[j.id] || [];
+      // the job review (slice 49): every finding on one list, loaded from the server, again when the job changes
+      S.reviews = S.reviews || {};
+      const rvc = S.reviews[j.id];
+      if (ctx.hasReview(j) && (!rvc || (!rvc.busy && (rvc.version !== j.version || rvc.userId !== ME.id)))) {
+        S.reviews[j.id] = { busy: true, version: j.version, userId: ME.id, data: rvc && rvc.data };
+        ctx.RV.req('GET', '/api/jobs/' + encodeURIComponent(j.id) + '/review')
+          .then((d) => { S.reviews[j.id] = { version: j.version, userId: ME.id, data: d }; }, (err) => { S.reviews[j.id] = { version: j.version, userId: ME.id, err: err.message }; })
+          .then(() => { if (location.hash === '#job/' + j.id) renderJobWorkspace(ctx.job(j.id) || j); });
+      }
+      const rvData = S.reviews[j.id] && S.reviews[j.id].data;
+      const rvOpen = rvData ? (rvData.myCounts || rvData.counts).open : 0;
       const tabBar = `<div class="jws-tabs" role="tablist" aria-label="Job workspace sections">` +
+        (ctx.hasReview(j) ? `<button type="button" role="tab" data-jtab="review" aria-selected="${tab === 'review'}">Review${rvOpen ? ` <span class="chip acc" title="Findings to decide">${rvOpen}</span>` : rvData ? ' <span class="chip ok">done</span>' : ''}</button>` : '') +
         `<button type="button" role="tab" data-jtab="brief" aria-selected="${tab === 'brief'}">Brief &amp; Spec${briefAlerts ? ` <span class="chip acc">${briefAlerts}</span>` : ''}</button>` +
         `<button type="button" role="tab" data-jtab="qc" aria-selected="${tab === 'qc'}">QC &amp; Proofs ${qcBadge}</button>` +
         `<button type="button" role="tab" data-jtab="files" aria-selected="${tab === 'files'}">Files &amp; History <span class="mono muted">${(j.files || []).length} · v${j.version || 1}</span></button>` +
@@ -370,7 +665,9 @@
 
       let tabBody = '';
 
-      if (tab === 'brief') {
+      if (tab === 'review' && ctx.hasReview(j)) {
+        tabBody = renderReview(j, S.reviews[j.id] || {}, S);
+      } else if (tab === 'brief' || tab === 'review') {
         const prev = j.parentJob ? `<button class="btn s" type="button" data-act="openfile" data-name="${esc(j.parentJob.jobNumber)} (approved)">Open prev ${esc(j.parentJob.jobNumber)}</button>` : '';
         const staleBox = stale ? `<div class="box acc"><h3>${ico('warn', 15)}Pool timeout · ${dur(Math.round((ctx.NOW - new Date(j.createdAt)) / 60000))}</h3><p>Unclaimed >60m · Teams alert sent.</p>${ctx.isLead() ? '<div class="act"><button class="btn s p" type="button" data-act="assign">Assign…</button></div>' : ''}</div>` : '';
         const aiBox = j.aiFlagged ? `<div class="box wait"><h3>${ico('flag', 15)}AI unsure (${Math.round((j.aiConfidence || 0.52) * 100)}%)</h3><p>Verify <b>${esc((j.lowConfidenceFields || []).join(', ') || 'fields')}</b> against source email.</p>${ctx.isLead() ? '<div class="act"><button class="btn s p" type="button" data-act="aifix">Review &amp; clear</button></div>' : ''}</div>` : '';
@@ -456,13 +753,14 @@
         const lastPdfChk = pdfChecks.length ? pdfChecks[pdfChecks.length - 1] : null;
         const canPdfChk = !!(ctx.API && (ctx.isLead() || ctx.own(j)) && artPacks.length);
         const pdfChkChip = !lastPdfChk ? '<span class="chip">Pending</span>' : lastPdfChk.noLiveText ? '<span class="chip wait">Outlined</span>'
-          : (lastPdfChk.summary.differs === 0 && lastPdfChk.summary.missing === 0) ? `<span class="chip ok">All ${lastPdfChk.summary.total} found</span>`
-          : `<span class="chip bad">${lastPdfChk.summary.differs} diff · ${lastPdfChk.summary.missing} miss</span>`;
+          : ((lastPdfChk.summary.differs === 0 && lastPdfChk.summary.missing === 0) ? `<span class="chip ok">All ${lastPdfChk.summary.total} found</span>`
+          : `<span class="chip bad">${lastPdfChk.summary.differs} diff · ${lastPdfChk.summary.missing} miss</span>`) + (lastPdfChk.textFrom ? ' <span class="chip wait" title="PDF outlined: checked on the .ai\'s live text">.ai text</span>' : '');
         const renderPdfDiff = (parts) => (parts || []).map((p) => (p.type === 'del' ? `<del class="pdfchk-del">${esc(p.text)}</del>` : p.type === 'add' ? `<ins class="pdfchk-add">${esc(p.text)}</ins>` : esc(p.text))).join('');
         const renderPdfBody = (c) => {
           if (!c) return `<p class="muted" style="font-size:12.5px;margin-top:6px">${artPacks.length ? 'Upload PDF to check live text.' : 'Attach artwork text in Brief & Spec first.'}</p>`;
           const meta = `<p class="cfmeta">${esc(c.fileName)} · ${esc(c.packLabel || c.lang)} · ${c.pageCount}p · ${hhmm(c.at)} · ${esc(c.by)}</p>`;
           if (c.noLiveText) return `<div class="pdfchk-warn">⚠ ${esc(c.message || 'Outlined text.')}</div>${meta}`;
+          const aiNote = c.textFrom ? `<div class="pdfchk-warn">⚠ Outlined PDF: checked on the live text of <b>${esc(c.textFrom.fileName)}</b> (.ai spec check ${dayOf(c.textFrom.at) === ctx.TODAY ? hhmm(c.textFrom.at) : fmtDay(dayOf(c.textFrom.at))} · ${esc(c.textFrom.by)} · ${c.textFrom.frames} text frames). If the .ai changed since, run its spec check again. Visual compare against the last approved PDF stays the main check.</div>` : '';
           const ord = { differs: 0, missing: 1, found: 2 };
           const sorted = (c.items || []).slice().sort((a, b) => (ord[a.status] ?? 9) - (ord[b.status] ?? 9));
           const rows = sorted.map((it) => {
@@ -471,7 +769,7 @@
             const detail = it.status === 'differs' ? `<div class="pdfchk-diff">${renderPdfDiff(it.diff)}</div>` : it.status === 'missing' ? `<div class="pdfchk-exp">Expected: ${esc(it.expected)}</div>` : '';
             return `<div class="pdfchk-row"><div class="pdfchk-top">${badge}<span class="mono pdfchk-k">${esc(it.key)}</span>${right ? `<small class="mono">${esc(right)}</small>` : ''}</div>${detail}</div>`;
           }).join('');
-          return `<div class="pdfchk-list">${rows}</div>${meta}`;
+          return `${aiNote}<div class="pdfchk-list">${rows}</div>${meta}`;
         };
         const pdfChkControls = canPdfChk
           ? `${artPacks.length > 1 ? `<select id="pdfChkPack" class="field pdfchk-sel" aria-label="Text pack">${artPacks.map((p, idx) => `<option value="${esc(p.id)}"${idx === artPacks.length - 1 ? ' selected' : ''}>${esc(p.label || p.lang || p.id)}</option>`).join('')}</select>` : ''}<label class="btn s"><input type="file" id="pdfChkFile" accept=".pdf,application/pdf" hidden>${ico('plus', 13)}Check PDF…</label>` : '';
@@ -488,15 +786,18 @@
           if (!sc) return `<p class="muted" style="font-size:12.5px;margin-top:6px">${j.jobSheet ? 'Upload PDF or run Check specs in Illustrator.' : 'No job XML attached.'}</p>`;
           const srcTag = sc.source === 'ai' ? '.ai' : 'PDF';
           const meta = `<p class="cfmeta"><span class="chip">${srcTag}</span> ${esc(sc.fileName)} · ${hhmm(sc.at)} · ${esc(sc.by)}</p>`;
-          if (sc.noJobSheet) return `<div class="pdfchk-warn">${esc(sc.message || 'No job XML.')}</div>${meta}`;
-          const ord = { fail: 0, warn: 1, pass: 2 };
-          const sorted = (sc.rows || []).slice().sort((a, b) => (ord[a.status] ?? 9) - (ord[b.status] ?? 9));
-          const rowsHtml = sorted.map((r) => {
-            const badge = r.status === 'pass' ? '<span class="chip ok">✓ Pass</span>' : r.status === 'warn' ? '<span class="chip wait">⚠ Warn</span>' : '<span class="chip bad">✕ Fail</span>';
+          const noXml = sc.noJobSheet ? `<div class="pdfchk-warn">${esc(sc.message || 'No job XML.')} Job colours, sizes and bleed were not checked.</div>` : '';
+          if (sc.noJobSheet && !(sc.rows || []).length) return `${noXml}${meta}`;
+          // grouped: Fail and Warn open, Pass folded (it needs nothing)
+          const row = (r) => {
             const off = r.offenders && r.offenders.length ? `<ul class="spec-off mono">${r.offenders.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : '';
-            return `<div class="pdfchk-row"><div class="pdfchk-top">${badge}<span class="pdfchk-k">${esc(r.label)}</span>${r.actual ? `<small class="mono">${esc(r.actual)}</small>` : ''}</div><div class="pdfchk-exp">${esc(r.detail)}</div>${off}</div>`;
+            return `<div class="pdfchk-row"><div class="pdfchk-top"><span class="pdfchk-k">${esc(r.label)}</span>${r.actual ? `<small class="mono">${esc(r.actual)}</small>` : ''}</div><div class="pdfchk-exp">${esc(r.detail)}</div>${off}</div>`;
+          };
+          const groups = [['fail', 'bad', '✕ Fail'], ['warn', 'wait', '⚠ Warn'], ['pass', 'ok', '✓ Pass']].map(([st, cls, lbl]) => {
+            const list = (sc.rows || []).filter((r) => r.status === st);
+            return list.length ? `<details class="spec-grp"${st === 'pass' ? '' : ' open'}><summary><span class="chip ${cls}">${lbl}</span> ${list.length}</summary><div class="pdfchk-list">${list.map(row).join('')}</div></details>` : '';
           }).join('');
-          return `<div class="pdfchk-list">${rowsHtml}</div>${meta}`;
+          return `${noXml}${groups}${meta}`;
         };
         const specControls = canSpecChk && j.jobSheet ? `<label class="btn s"><input type="file" id="specPdfFile" accept=".pdf,application/pdf" hidden>${ico('plus', 13)}Check specs…</label>` : '';
         const specCheckSec = renderDsec('spec', 'sec-qc-spec', 'Spec check', specChip, lastSpec ? (lastSpec.source === 'ai' ? '.ai' : 'PDF') : '', specControls, renderSpecBody(lastSpec), defSec('spec'));
@@ -510,23 +811,122 @@
         const vcControls = `${ctx.API && ctx.isLead() ? `<label class="btn s"><input type="file" id="refPdfFile" accept=".pdf,application/pdf" hidden>${ico('plus', 13)}Ref PDF…</label>` : ''}<button class="btn s p" type="button" data-act="viscmp">Visual compare…</button>`;
         const visualCmpSec = renderDsec('visual', 'sec-qc-visual', 'Visual compare', vcChip, lastVc ? '' : 'Ready', vcControls, vcMeta, defSec('visual'));
 
-        const qcKeysPresent = ['files', 'pdf', 'spec', 'visual'];
-        const allQcOpen = qcKeysPresent.every((sk) => dsecOpen(sk, defSec(sk, { verOpen: sk === 'files' && S.verOpen === j.id })));
+        const ccr = j.folderScan && j.folderScan.codeCheck;
+        const codeCheckSec = ccr
+          ? (() => {
+            const ccrChip = ccr.status === 'pass' ? '<span class="chip ok">✓ Pass</span>'
+              : ccr.status === 'fail' ? '<span class="chip bad">✕ Fail</span>'
+              : ccr.status === 'warn' ? '<span class="chip wait">⚠ Warn</span>'
+              : '<span class="chip">Skipped</span>';
+            let body = '';
+            if (ccr.kind === 'skipped') {
+              body = `<p class="muted" style="font-size:12.5px;margin-top:6px">Skipped${ccr.skippedBy ? ` by <b>${esc(ccr.skippedBy)}</b>` : ''}${ccr.date ? ` · ${esc(ccr.date)}` : ''}.</p>`;
+            } else {
+              const blocks = (ccr.codes || []).map((cd) => {
+                const rows = (cd.checks || []).map((m) => {
+                  const b = m.status === 'pass' ? '<span class="chip ok">✓ Pass</span>' : m.status === 'warn' ? '<span class="chip wait">⚠ Warn</span>' : '<span class="chip bad">✕ Fail</span>';
+                  const exp = m.expected ? ` <small class="muted">(exp ${esc(m.expected)}${m.tolerance ? ` ${esc(m.tolerance)}` : ''})</small>` : '';
+                  return `<div class="pdfchk-row"><div class="pdfchk-top">${b}<span class="pdfchk-k">${esc(m.name)}</span><small class="mono">${esc(m.value)}</small>${exp}</div></div>`;
+                }).join('');
+                return `<div style="margin-top:6px"><p class="cfmeta" style="margin:0 0 4px"><b>${esc(cd.type)}</b> <span class="mono">${esc(cd.value)}</span></p><div class="pdfchk-list">${rows}</div></div>`;
+              }).join('');
+              body = (blocks || '<p class="muted" style="font-size:12.5px;margin-top:6px">No code details.</p>') +
+                `<p class="cfmeta">${esc(ccr.fileName)}${ccr.date ? ` · ${esc(ccr.date)}` : ''}</p>`;
+            }
+            const sum = ccr.kind === 'skipped' ? 'Skipped' : `${(ccr.codes || []).length} code${(ccr.codes || []).length === 1 ? '' : 's'}`;
+            return renderDsec('codechk', 'sec-qc-codechk', 'Code check report', ccrChip, sum, '', body, ccr.status === 'fail' || ccr.status === 'warn');
+          })()
+          : '';
+
+        const pfr = j.folderScan && j.folderScan.preflight;
+        const preflightSec = pfr
+          ? (() => {
+            const s = pfr.summary || { errors: 0, warnings: 0, fixes: 0 };
+            const pfrChip = pfr.status === 'fail' ? `<span class="chip bad">${s.errors} err${s.warnings ? ` · ${s.warnings} warn` : ''}</span>`
+              : pfr.status === 'warn' ? `<span class="chip wait">${s.warnings} warn</span>`
+              : '<span class="chip ok">✓ Pass</span>';
+            const rows = (pfr.items || []).map((it) => {
+              const b = it.severity === 'error' ? '<span class="chip bad">✕ Error</span>'
+                : it.severity === 'warning' ? '<span class="chip wait">⚠ Warn</span>'
+                : '<span class="chip ok">✓ Fix</span>';
+              const loc = [it.count ? `${it.count}×` : '', it.page ? `p.${it.page}` : ''].filter(Boolean).join(' · ');
+              return `<div class="pdfchk-row"><div class="pdfchk-top">${b}<span class="pdfchk-k">${esc(it.message)}</span>${loc ? `<small class="mono">${esc(loc)}</small>` : ''}</div></div>`;
+            }).join('');
+            const meta = `<p class="cfmeta">${esc(pfr.fileName)}${pfr.profile ? ` · ${esc(pfr.profile)}` : ''}${pfr.pdfVersion ? ` · PDF ${esc(pfr.pdfVersion)}` : ''}${pfr.date ? ` · ${esc(pfr.date)}` : ''}</p>`;
+            const body = (rows ? `<div class="pdfchk-list">${rows}</div>` : '<p class="muted" style="font-size:12.5px;margin-top:6px">No errors or warnings.</p>') + meta;
+            return renderDsec('preflight', 'sec-qc-preflight', 'Preflight report', pfrChip, pfr.profile || `${s.errors} err · ${s.warnings} warn`, '', body, pfr.status === 'fail' || pfr.status === 'warn');
+          })()
+          : '';
+
+        const qcc = j.folderScan && j.folderScan.qcChecklist && j.folderScan.qcChecklist.status !== 'blank' ? j.folderScan.qcChecklist : null;
+        const checklistSec = qcc
+          ? (() => {
+            const qccChip = qcc.status === 'pass' ? '<span class="chip ok">✓ Signed</span>'
+              : qcc.status === 'fail' ? '<span class="chip bad">✕ Issue</span>'
+              : '<span class="chip wait">⚠ Incomplete</span>';
+            const stageRows = (qcc.stages || []).map((st) => {
+              const b = st.signed && (st.total === 0 || st.checked === st.total) ? '<span class="chip ok">✓ Signed</span>'
+                : st.signed || st.checked > 0 ? '<span class="chip bad">✕ Incomplete</span>'
+                : '<span class="chip">○ Pending</span>';
+              const who = st.signer ? ` · ${esc(st.signer)}` : '';
+              const when = st.signedAt ? ` · ${fmtDay(dayOf(st.signedAt))} ${hhmm(st.signedAt)}` : '';
+              return `<div class="pdfchk-row"><div class="pdfchk-top">${b}<span class="pdfchk-k">${esc(st.role)}</span><small class="mono">${st.checked}/${st.total} boxes</small><small class="muted">${who}${when}</small></div></div>`;
+            }).join('');
+            const warnHtml = qcc.reasons && qcc.reasons.length ? `<div class="pdfchk-warn">⚠ ${esc(qcc.reasons.join(' '))}</div>` : '';
+            const metaParts = [qcc.fileName, qcc.foundJobNumber ? `Job ${qcc.foundJobNumber}` : '', qcc.jobType, qcc.program, qcc.printProcess].filter(Boolean);
+            const body = `${warnHtml}<div class="pdfchk-list">${stageRows}</div><p class="cfmeta">${esc(metaParts.join(' · '))}</p>`;
+            const signedN = (qcc.stages || []).filter((s) => s.signed).length;
+            const qccCtl = canSpecChk ? `<label class="btn s"><input type="file" data-chkpdf accept=".pdf,application/pdf" hidden>${ico('plus', 13)}Upload PDF…</label>` : '';
+            return renderDsec('checklist', 'sec-qc-checklist', 'QC checklist PDF', qccChip, `${signedN}/${(qcc.stages || []).length} signed`, qccCtl, body, qcc.status === 'fail' || qcc.status === 'warn');
+          })()
+          : '';
+
+        const pastQcItems = pastItemsFor(j);
+        const pastQcChecked = pastQcItems.filter((it) => it.checked || (it.decision && it.decision.decision === 'accept')).length;
+        const pastQcSec = pastQcItems.length
+          ? (() => {
+            const allOk = pastQcChecked === pastQcItems.length;
+            const chip = allOk ? `<span class="chip ok">✓ ${pastQcChecked}/${pastQcItems.length} checked</span>` : `<span class="chip wait">${pastQcChecked}/${pastQcItems.length} checked</span>`;
+            const ctl = ctx.hasReview(j) ? `<button class="btn s" type="button" data-jtab="review">Open Review</button>` : '';
+            const rows = pastQcItems.map((it) => {
+              const om = PAST_ORIGIN_META[it.origin] || PAST_ORIGIN_META.brand;
+              const st = rvStagesOf(it);
+              const stageBadge = (lbl, dec) => (!dec ? '' : dec.decision === 'accept' ? `<span class="chip ok">${lbl} ✓ ${esc(dec.by)}</span>` : dec.decision === 'flag' ? `<span class="chip wait">${lbl} ⚑ ${esc(dec.by)}</span>` : `<span class="chip bad">${lbl} ✕ ${esc(dec.by)}</span>`);
+              const badges = [stageBadge('A/O', st.op), stageBadge('QC', st.qc)].filter(Boolean).join(' ') || '<span class="chip">○ Not checked</span>';
+              const notes = [st.op && st.op.note ? `A/O: ${st.op.note}` : '', st.qc && st.qc.note ? `QC: ${st.qc.note}` : ''].filter(Boolean).join(' · ');
+              return `<div class="qcpast-row"><div class="qcpast-top">${badges}<span class="chip${om.cls ? ' ' + om.cls : ''}">${om.label}</span><span class="qcpast-t">${esc(it.title)}</span></div><div class="qcpast-meta">${esc(it.source)}${notes ? ` · ${esc(notes)}` : ''}</div></div>`;
+            }).join('');
+            return renderDsec('past', 'sec-qc-past', 'Past mistakes', chip, `${pastQcChecked}/${pastQcItems.length} checked`, ctl, `<div class="qcpast-list">${rows}</div>`, j.status === 'QC_PENDING' && !allOk);
+          })()
+          : '';
+
+        const qcKeysPresent = ['files', 'pdf', 'spec', 'visual']
+          .concat(ccr ? ['codechk'] : [])
+          .concat(pfr ? ['preflight'] : [])
+          .concat(qcc ? ['checklist'] : [])
+          .concat(pastQcItems.length ? ['past'] : []);
+        const allQcOpen = qcKeysPresent.every((sk) => dsecOpen(sk, sk === 'past' ? (j.status === 'QC_PENDING' && pastQcChecked < pastQcItems.length) : defSec(sk, { verOpen: sk === 'files' && S.verOpen === j.id })));
+        const canRescan = !!(ctx.API && j.nasFolderPath && (ctx.isLead() || ctx.own(j)));
+        const rescanBtn = canRescan ? `<button class="btn s" type="button" data-act="rescan"${S.rescanBusy === j.id ? ' disabled' : ''}>${S.rescanBusy === j.id ? 'Scanning…' : 'Rescan folder'}</button>` : '';
         const qcStrip = readiness
           ? `<section class="qcstrip ${readiness.overall.state}" aria-label="QC readiness">` +
             `<div class="qcstrip-top"><h3>QC readiness</h3><span class="chip${readiness.overall.state === 'ok' ? ' ok' : readiness.overall.state === 'bad' ? ' bad' : readiness.overall.state === 'wait' ? ' wait' : ''}">${esc(readiness.overall.label)}</span>` +
-            `<button class="qcstrip-act" type="button" data-qcexpand="${allQcOpen ? 'reset' : 'all'}">${allQcOpen ? 'Collapse clean' : 'Expand all'}</button></div>` +
+            `<span style="flex:1"></span>${rescanBtn}<button class="qcstrip-act" type="button" data-qcexpand="${allQcOpen ? 'reset' : 'all'}">${allQcOpen ? 'Collapse clean' : 'Expand all'}</button></div>` +
             `<div class="qcstrip-pills">${readiness.items.map((it) =>
               `<button class="qcpill ${it.state}" type="button" data-qcjump="${it.key}" title="${esc(it.title + ': ' + it.detail)}">` +
               `<span class="qcp-k">${esc(it.title)}</span><span class="qcp-v"><span aria-hidden="true">${it.icon}</span><span>${esc(it.label)}</span></span></button>`
             ).join('')}</div></section>` : '';
 
-        tabBody = `${qcStrip}<div class="jws-qcgrid">${checkFilesSec}${pdfCheckSec}${specCheckSec}${visualCmpSec}</div>`;
+        tabBody = `${qcStrip}<div class="jws-qcgrid">${checkFilesSec}${pdfCheckSec}${specCheckSec}${visualCmpSec}</div>${codeCheckSec}${preflightSec}${checklistSec}${pastQcSec}`;
       } else {
+        const fsc = j.folderScan;
+        const canRescan = !!(ctx.API && j.nasFolderPath && (ctx.isLead() || ctx.own(j)));
+        const rescanBtn = canRescan ? ` <button class="btn s" type="button" data-act="rescan"${S.rescanBusy === j.id ? ' disabled' : ''}>${S.rescanBusy === j.id ? 'Scanning…' : 'Rescan folder'}</button>` : '';
+        const folderRead = fsc ? `<p class="muted" style="margin:0 0 6px">Job folder read ${dayOf(fsc.at) === ctx.TODAY ? hhmm(fsc.at) : fmtDay(dayOf(fsc.at))} · ${Object.keys(fsc.files || {}).length} files by role · new client files raise a change alert</p>` : '';
         const filesList = (j.files || []).length
-          ? `<section class="panel"><h3 class="h3">Job folder files <span class="mono">${j.files.length}</span></h3>` +
-            j.files.map((f) => `<div class="file${ch.some((c) => c.summary.includes(f.name)) ? ' changed' : ''}"><button class="link name mono" type="button" data-act="openfile" data-name="${esc(f.name)}">${esc(f.name)}</button><small>${esc(f.kind)} · ${esc(f.from)}</small></div>`).join('') + `</section>`
-          : `<section class="panel"><h3 class="h3">Job folder files</h3><p class="empty" style="padding:4px 0">No files listed.</p></section>`;
+          ? `<section class="panel"><h3 class="h3">Job folder files <span class="mono">${j.files.length}</span>${rescanBtn}</h3>${folderRead}` +
+            j.files.map((f) => `<div class="file${ch.some((c) => c.summary.includes(f.name) || (c.uploads || []).includes(f.name)) ? ' changed' : ''}"><button class="link name mono" type="button" data-act="openfile" data-name="${esc(f.name)}">${esc(f.name)}</button><small>${esc(f.kind)} · ${esc(f.from)}</small></div>`).join('') + `</section>`
+          : `<section class="panel"><h3 class="h3">Job folder files${rescanBtn}</h3>${folderRead}<p class="empty" style="padding:4px 0">No files listed.</p></section>`;
 
         const emailCard = j.sourceEmail
           ? `<section class="panel"><h3 class="h3">Source email <span class="mono">${esc(j.sourceEmail.from)}</span></h3><div class="email"><div class="hdr"><b>${esc(j.sourceEmail.subject)}</b> · ${hhmm(j.sourceEmail.receivedAt)}</div>${esc(j.sourceEmail.body)}</div></section>`
@@ -536,7 +936,80 @@
           revItems.map((r) => `<tr><td class="mono">${dayOf(r.at) === ctx.TODAY ? hhmm(r.at) : fmtDay(dayOf(r.at))}</td><td>${esc(r.text)}</td><td class="muted">${esc(r.by)}</td></tr>`).join('') +
           `</tbody></table></section>`;
 
-        tabBody = `<div class="jws-grid2">${filesList}${emailCard || '<section class="panel"><h3 class="h3">Source email</h3><p class="empty" style="padding:4px 0">Created manually / via XML.</p></section>'}</div><h3 class="h3 sp2">Revision log <span class="mono">v${j.version || 1}</span></h3>${revTable}`;
+        // approved copy PDFs read for the Illustrator panel: each can be saved as an F8 JSON (server mode)
+        const copies = j.labellingCopies || [];
+        const copyList = copies.length
+          ? `<section class="panel"><h3 class="h3">Approved copy (F8) <span class="mono">${copies.length}</span></h3>` +
+            copies.map((c) => `<div class="file"><span class="name mono">${esc(c.fileName)}</span><small>${(c.fields || []).length} fields · ${(c.units || []).length} pieces${c.nutrition ? ' · nutrition table' : ''}</small>` +
+              (ctx.API ? ` <button class="btn s" type="button" data-act="f8json" data-copy="${esc(c.id)}" title="Fields, Y/N flags, copy by language and the nutrition table, as JSON">F8 JSON ↓</button>` : '') + `</div>`).join('') + `</section>`
+          : '';
+        // the job's ref: the earlier job it starts from (XML / client's reference_job folder / same tags), and jobs it could be
+        S.refs = S.refs || {};
+        const rf = S.refs[j.id];
+        if (ctx.API && !rf) {
+          S.refs[j.id] = { busy: true };
+          fetch('/api/jobs/' + encodeURIComponent(j.id) + '/ref', { headers: { 'x-studio-user-id': ME.id } })
+            .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.error || ('Server ' + r.status)); return d; }))
+            .then((d) => { S.refs[j.id] = { data: d }; }, (err) => { S.refs[j.id] = { err: err.message }; })
+            .then(() => ctx.render());
+        }
+        const canRef = ctx.API && (ctx.isLead() || (j.assignee && j.assignee.id === ME.id));
+        const VIA = { xml: 'previous Ref. in the job XML', folder: "client's reference_job folder", tags: 'same tags as an earlier job', manual: 'set by hand' };
+        const tagChips = (list) => (list || []).map((t) => `<span class="chip mono">${esc(t)}</span>`).join(' ');
+        let refBody = '';
+        const rd = rf && rf.data;
+        if (!ctx.API) refBody = j.parentJob ? `<p><b class="mono">${esc(j.parentJob.jobNumber)}</b></p>` : '<p class="empty" style="padding:4px 0">No ref.</p>';
+        else if (!rf || rf.busy) refBody = '<p class="empty" style="padding:4px 0">Looking for the ref…</p>';
+        else if (rf.err) refBody = `<p class="empty"><b>Could not load the ref:</b> ${esc(rf.err)}</p>`;
+        else {
+          const m = rd.ref && rd.ref.match;
+          refBody = rd.ref
+            ? `<div class="refnow"><b class="mono">${esc(rd.ref.jobNumber)}</b>${m && m.jobName ? ` <span class="muted mono">${esc(m.jobName)}</span>` : ''}` +
+              `<div class="muted" style="margin-top:4px">${m ? esc(VIA[m.via] || m.via) + ` · ${esc(m.by)}` : ''}${rd.ref.id ? '' : ' · not in Studio PM'}${m && m.folders ? ` · ${m.folders} reference folder${m.folders > 1 ? 's' : ''}` : ''}</div>` +
+              (m && m.shared && m.shared.length ? `<div style="margin-top:6px">matched on ${tagChips(m.shared)}</div>` : '') + `</div>`
+            : `<p class="empty" style="padding:4px 0">No ref${rd.ref === null && j.refMatch && j.refMatch.via === 'manual' ? ' (removed by hand)' : ''}.${rd.hasRefFolder ? '' : ' This job has no job folder, so the client\'s reference_job folder is not read.'}</p>`;
+          if (rd.suggestions.length) {
+            refBody += `<h4 class="h3" style="margin-top:10px;font-size:13px">${rd.ref ? 'Other jobs it could be' : 'Jobs it could be'}</h4>` +
+              rd.suggestions.map((s) => `<div class="file"><span class="name mono">${esc(s.jobNumber)}</span><small>${esc(s.jobName)} · ${Math.round(s.score * 100)}%${s.exact ? ' · same tags' : ''}${s.source !== 'job' ? ' · in reference folder' : ''}</small>` +
+                `<div style="margin-top:4px">${tagChips(s.shared)}</div>` +
+                (canRef ? ` <button class="btn s" type="button" data-act="refuse" data-num="${esc(s.jobNumber)}">Use as ref</button>` : '') + `</div>`).join('');
+          }
+          if (canRef && S.refEdit === j.id) {
+            refBody += `<div class="act" style="display:flex;gap:6px;margin-top:8px"><input class="field mono" id="refNum" placeholder="Job number of the ref" style="flex:1"><button class="btn s p" type="button" data-act="refset">Set ref</button><button class="btn s" type="button" data-act="refcancel">Cancel</button></div>`;
+          }
+        }
+        const refCtl = canRef && rd ? `<button class="btn s" type="button" data-act="refedit">Change ref…</button>${rd.ref ? ' <button class="btn s" type="button" data-act="refclear">Remove</button>' : ''}` : '';
+        const refSec = `<section class="panel"><h3 class="h3">Ref ${refCtl}</h3>${refBody}</section>`;
+        const refPdfList = rd && rd.pdfs && rd.pdfs.length ? rd.pdfs : [];
+
+        // the old job's PDF compared with that copy: a change list without the .ai (server mode; nothing is kept)
+        const op = (S.oldPdf || {})[j.id] || (j.oldPdfCheck ? { name: j.oldPdfCheck.fileName, res: j.oldPdfCheck, saved: true } : null);
+        const oldPdfCtl = ctx.API && copies.length
+          ? `<label class="btn s"><input type="file" id="oldPdfFile" accept=".pdf,application/pdf" hidden>${ico('plus', 13)}Old job PDF → change list…</label>` +
+            (refPdfList.length ? ` <select class="field s" id="refPdfPick" aria-label="Ref PDF"><option value="">Ref PDF…</option>${refPdfList.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select>` : '') : '';
+        const opMark = (t) => esc(t).replace(/\[\[/g, '<mark>').replace(/\]\]/g, '</mark>');
+        const opRows = (list) => `<section class="rev oldpdf"><table><thead><tr><th>Level</th><th>Field</th><th>Old PDF</th><th>Approved copy</th><th>Where (old PDF)</th></tr></thead><tbody>` +
+          list.map((c) => `<tr><td><span class="chip ${c.level === 'sure' ? 'ok' : c.level === 'likely' ? 'acc' : 'wait'}">${c.level === 'maybe' ? 'check' : c.level}</span>${c.ocr ? ' <span class="chip wait" title="Read by OCR: check the PDF">OCR</span>' : ''}</td>` +
+            `<td>${esc(c.field)}${c.lang ? ` <span class="muted">(${esc(c.lang)})</span>` : ''}</td><td class="mono">${esc(c.was) || '—'}</td><td class="mono d">${esc(c.now) || '—'}</td><td class="muted">p${c.page} ${opMark(c.context)}</td></tr>`).join('') +
+          `</tbody></table></section>`;
+        let oldPdfBody = '';
+        if (op && op.busy) oldPdfBody = `<p class="empty">Reading ${esc(op.name)}… (an outlined PDF is read by OCR: about a minute)</p>`;
+        else if (op && op.err) oldPdfBody = `<p class="empty"><b>Could not compare:</b> ${esc(op.err)}</p>`;
+        else if (op && op.res) {
+          const r = op.res, main = r.changes.filter((c) => !c.small), small = r.changes.filter((c) => c.small);
+          const absent = r.notFound.filter((n) => n.reason === 'absent' || n.reason === 'table');
+          oldPdfBody = r.ocrSkipped
+            ? `<p class="empty"><b>${esc(op.name)}:</b> ${esc(r.ocrSkipped)}</p>`
+            : `<p class="muted" style="margin:4px 0 8px"><b>${esc(op.name)}</b>${op.saved ? ` · ${esc(r.by)} ${fmtDay(dayOf(r.at))} ${hhmm(r.at)}` : ''} · ${main.length} change${main.length === 1 ? '' : 's'} · ${r.same} already the same · nutrition tables ${r.tables.paired}/${r.tables.of}</p>` +
+              (r.ocr ? `<p class="empty" style="padding:0 0 8px"><b>Outlined PDF, read by OCR.</b> Check each change against the PDF: a misread letter looks like a change. Nothing here is applied.</p>` : '') +
+              (main.length ? opRows(main) : '<p class="empty">No changes: the old PDF already says what the approved copy says.</p>') +
+              (small.length ? `<details style="margin-top:10px"><summary>${small.length} one- or two-character differences (likely OCR misreads)</summary>${opRows(small)}</details>` : '') +
+              (absent.length ? `<details style="margin-top:10px"><summary>${absent.length} pieces of approved copy not in the old PDF</summary><ul class="muted">${absent.map((n) => `<li>${esc(n.field)}${n.lang ? ` (${esc(n.lang)})` : ''}: ${esc(n.text.slice(0, 140))}</li>`).join('')}</ul></details>` : '');
+        }
+        const oldPdfSec = oldPdfCtl || (op && op.saved) // the static demo has no upload, but shows a saved compare
+          ? `<section class="panel"><h3 class="h3">Changes from the old job PDF ${oldPdfCtl}${op && !op.busy && !op.saved ? ' <button class="btn s" type="button" data-act="oldpdfclear">Clear</button>' : ''}${j.oldPdfCheck && !(op && op.busy) ? ` <a class="btn s p" href="#compare/${esc(j.id)}">Open text compare</a>${!ctx.API ? ' <a class="btn s" href="illustrator/?job=' + esc(j.id) + '">Illustrator panel ↗</a>' : ''}` : ''}</h3>${oldPdfBody || '<p class="empty" style="padding:4px 0">Choose the old job\'s artwork PDF: its text is compared with the approved copy above. Outlined text is read by OCR.</p>'}</section>`
+          : '';
+        tabBody = `${refSec}${copyList}${oldPdfSec}<div class="jws-grid2">${filesList}${emailCard || '<section class="panel"><h3 class="h3">Source email</h3><p class="empty" style="padding:4px 0">Created manually / via XML.</p></section>'}</div><h3 class="h3 sp2">Revision log <span class="mono">v${j.version || 1}</span></h3>${revTable}`;
       }
 
       ctx.view.innerHTML = `<div class="jws">${railHtml}<div class="jws-main">${titleBlock}${actionBar}${flowBox(j)}${tabBar}<div class="jws-tabbody">${tabBody}</div></div></div>`;
@@ -631,7 +1104,7 @@
       } else if (m === 'sendall') {
         const list = S.jobs.filter((j) => ctx.colOf(j) === 'ready' && (ctx.isLead() || ctx.own(j)));
         tagTop = 'Ready to send'; title = `Send ${list.length} job${list.length === 1 ? '' : 's'}`;
-        body = `<div class="sendlist">${list.map((j) => `<label class="check"><input type="checkbox" data-sendid="${j.id}" checked><span><span class="mono">${esc(j.jobNumber)}</span> <b>${esc(j.jobName)}</b> ${tag(j.brand)}<small>${j.assignee ? esc(j.assignee.name) : 'Pool'} · ${outFiles(j).length} files</small></span></label>`).join('')}</div>` +
+        body = `<div class="sendlist">${list.map((j) => `<label class="check"><input type="checkbox" data-sendid="${j.id}" checked><span><span class="mono">${esc(jobCode(j))}</span> <b>${esc(j.jobName)}</b> ${tag(j.brand)}<small>${j.assignee ? esc(j.assignee.name) : 'Pool'} · ${outFiles(j).length} files</small></span></label>`).join('')}</div>` +
           `<div class="act" style="display:flex;gap:8px"><button class="btn p" type="button" id="sendallgo" data-act="sendallgo">${ico('send', 14)}Send ${list.length}</button><button class="btn" type="button" data-act="mclose">Cancel</button></div>`;
       } else if (m && m.kind === 'archjob') {
         const r = m.row, liveJ = S.jobs.find((j) => j.jobNumber === r[1]);
@@ -939,6 +1412,40 @@
         if (!e.target.closest('.jws')) return;
         const S = ctx.getState(), ME = ctx.getMe(), t = e.target;
         const j = ctx.job((location.hash.match(/^#job\/(.+)$/) || [])[1]); if (!j) return;
+        if (t.matches('[data-rvhide]')) { S.rvHide = S.rvHide || {}; S.rvHide[j.id] = t.checked; return renderJobWorkspace(j); }
+        if (t.matches('[data-chkpdf]') && ctx.API) {
+          const f = t.files && t.files[0]; t.value = ''; if (!f) return;
+          if (S.fx) { S.fx.chkBusy = true; S.fx.chkName = f.name; S.fx.chkErr = ''; }
+          renderJobWorkspace(j);
+          fetch('/api/jobs/' + encodeURIComponent(j.id) + '/checklist-pdf?fileName=' + encodeURIComponent(f.name), {
+            method: 'POST',
+            headers: { 'content-type': 'application/pdf', 'x-studio-user-id': ME.id },
+            body: f,
+          })
+            .then((r) => r.json().catch(() => ({})).then((d) => { if (!r.ok) throw new Error(d.error || ('Server ' + r.status)); return d; }))
+            .then((res) => {
+              const c = res && res.checklist;
+              if (S.fx) { S.fx.chkBusy = false; S.fx.chkName = ''; S.fx.chkErr = ''; S.fx.checklistReport = c || null; }
+              if (S.reviews) delete S.reviews[j.id];
+              return ctx.reload().then(() => {
+                if (c && c.status === 'pass') {
+                  const ao = (c.stages && c.stages[0]) || { checked: 0, total: 0 };
+                  ctx.toast(`✓ Checklist verified: ${esc(c.fileName)} (${ao.checked}/${ao.total})`);
+                } else if (c && c.status === 'blank') {
+                  ctx.toast(`<b>Checklist refused:</b> ${esc(c.fileName)} is a blank template.`);
+                } else if (c) {
+                  ctx.toast(`<b>Checklist refused:</b> ${esc((c.reasons || []).join(' ') || 'Incomplete checklist.')}`);
+                }
+                ctx.render();
+              });
+            })
+            .catch((err) => {
+              if (S.fx) { S.fx.chkBusy = false; S.fx.chkName = ''; S.fx.chkErr = err.message; S.fx.checklistReport = null; }
+              ctx.toast('<b>Checklist upload failed.</b> ' + esc(err.message));
+              renderJobWorkspace(ctx.job(j.id) || j);
+            });
+          return;
+        }
         if (t.id === 'cfAiFile' || t.id === 'cfPdfFile') {
           const f = t.files && t.files[0]; if (!f) return;
           hashBrowserFile(f).then((fact) => { if (t.id === 'cfAiFile') S.fx.cfAi = fact; else S.fx.cfPdf = fact; renderJobWorkspace(j); });
@@ -947,6 +1454,31 @@
         if (t.id === 'verAiInput' || t.id === 'verPdfInput') {
           const f = t.files && t.files[0]; if (!f) return;
           hashBrowserFile(f).then((fact) => { if (t.id === 'verAiInput') S.verAi = fact; else S.verPdf = fact; renderJobWorkspace(j); });
+          return;
+        }
+        if (t.id === 'refPdfPick' && ctx.API && t.value !== '') {
+          const rd2 = S.refs && S.refs[j.id] && S.refs[j.id].data, p = rd2 && rd2.pdfs[Number(t.value)];
+          if (!p) return;
+          S.oldPdf = S.oldPdf || {};
+          S.oldPdf[j.id] = { busy: true, name: p.name };
+          renderJobWorkspace(j);
+          fetch('/api/jobs/' + encodeURIComponent(j.id) + '/old-pdf?refFolder=' + p.folder + '&refPdf=' + encodeURIComponent(p.path), { method: 'POST', headers: { 'x-studio-user-id': ME.id } })
+            .then((r) => r.json().catch(() => ({})).then((d) => { if (!r.ok) throw new Error(d.error || ('Server ' + r.status)); return d; }))
+            .then((res) => { S.oldPdf[j.id] = { name: p.name, res }; })
+            .catch((err) => { S.oldPdf[j.id] = { name: p.name, err: err.message }; })
+            .then(() => ctx.reload()).then(() => ctx.render());
+          return;
+        }
+        if (t.id === 'oldPdfFile' && ctx.API) {
+          const f = t.files && t.files[0]; t.value = ''; if (!f) return;
+          S.oldPdf = S.oldPdf || {};
+          S.oldPdf[j.id] = { busy: true, name: f.name };
+          renderJobWorkspace(j);
+          fetch('/api/jobs/' + encodeURIComponent(j.id) + '/old-pdf?fileName=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'content-type': 'application/pdf', 'x-studio-user-id': ME.id }, body: f })
+            .then((r) => r.json().catch(() => ({})).then((d) => { if (!r.ok) throw new Error(d.error || ('Server ' + r.status)); return d; }))
+            .then((res) => { S.oldPdf[j.id] = { name: f.name, res }; })
+            .catch((err) => { S.oldPdf[j.id] = { name: f.name, err: err.message }; })
+            .then(() => ctx.reload()).then(() => ctx.render());
           return;
         }
         if (t.id === 'pdfChkFile' && ctx.API) {
@@ -959,6 +1491,7 @@
             .then((res) => ctx.reload().then(() => {
               const c = res && res.check;
               if (c && c.noLiveText) ctx.toast('<b>Outlined text:</b> ' + esc(c.message || 'Cannot check outlined PDF.'));
+              else if (c && c.textFrom) ctx.toast(`<b>Outlined PDF</b>, checked on ${esc(c.textFrom.fileName)}: ${c.summary.found}/${c.summary.total} found, ${c.summary.differs} diff, ${c.summary.missing} miss.`);
               else if (c) ctx.toast(`PDF text: ${c.summary.found}/${c.summary.total} found, ${c.summary.differs} diff, ${c.summary.missing} miss.`);
               ctx.render();
             }))
@@ -1023,7 +1556,14 @@
           }
           return;
         }
-        if (t.dataset.tick !== undefined) S.fx.ticks[t.dataset.tick] = t.checked;
+        if (t.dataset.tick !== undefined) {
+          S.fx.ticks[t.dataset.tick] = t.checked;
+          const cnt = vw.querySelector('[data-past-cnt]');
+          if (cnt) {
+            const pItems = checksFor(j).filter((it) => it.group === 'past');
+            cnt.textContent = `${pItems.filter((it) => tickedCheck(it, S.fx)).length}/${pItems.length}`;
+          }
+        }
         if (t.dataset.file !== undefined) S.fx.files[t.dataset.file] = t.checked;
         if (t.hasAttribute('data-shot')) S.fx.shot = t.checked;
         refreshGo(j);
@@ -1054,7 +1594,7 @@
         const qce = e.target.closest('[data-qcexpand]');
         if (qce) {
           const mode = qce.dataset.qcexpand;
-          ['files', 'pdf', 'spec', 'visual'].forEach((sk) => { if (mode === 'all') S.dsec[j.id + ':' + sk] = true; else delete S.dsec[j.id + ':' + sk]; });
+          ['files', 'pdf', 'spec', 'visual', 'codechk', 'preflight', 'checklist', 'past'].forEach((sk) => { if (mode === 'all') S.dsec[j.id + ':' + sk] = true; else delete S.dsec[j.id + ':' + sk]; });
           renderJobWorkspace(j);
           return;
         }
@@ -1073,7 +1613,7 @@
         if (a.dataset.pick) { const t = a.dataset.pick; S.fx.pick = S.fx.pick.includes(t) ? S.fx.pick.filter((y) => y !== t) : S.fx.pick.concat(t); a.setAttribute('aria-pressed', S.fx.pick.includes(t)); return refreshGo(j); }
         if (a.dataset.op) { S.fx.op = a.dataset.op; vw.querySelectorAll('[data-op]').forEach((y) => y.setAttribute('aria-pressed', y.dataset.op === S.fx.op)); return refreshGo(j); }
         if (a.dataset.waiton) { S.fx.waitOn = a.dataset.waiton; vw.querySelectorAll('[data-waiton]').forEach((y) => y.setAttribute('aria-pressed', y.dataset.waiton === S.fx.waitOn)); return refreshGo(j); }
-        if (a.dataset.pdf) { S.fx.pdf = a.dataset.pdf; renderJobWorkspace(j); return; }
+        if (a.dataset.pdf) { S.fx.pdf = a.dataset.pdf; S.fx.checklistReport = null; S.fx.chkErr = ''; renderJobWorkspace(j); return; }
         if (FLOWS[act] || act === 'check' || act === 'edit' || act === 'pmchange' || act === 'aifix') return ctx.openFlow(j, act);
         if (act === 'flowgo') { if (flowReady(j)) runFlow(j); return; }
         if (act === 'cancel') { S.flow = null; return ctx.render(); }
@@ -1095,6 +1635,69 @@
         if (act === 'flag') { const key = a.dataset.key; S.flags[key] = !S.flags[key]; if (S.flags[key]) ctx.log(j, 'Flagged unclear'); return ctx.render(); }
         if (act === 'copy') { const pth = a.dataset.path; try { navigator.clipboard.writeText(pth).then(() => ctx.toast('Path copied.'), () => ctx.toast(esc(pth))); } catch (err) { ctx.toast(esc(pth)); } return; }
         if (act === 'openfile') return ctx.toast(`Opens ${esc(a.dataset.name)} (demo).`);
+        if (act === 'refedit') { S.refEdit = j.id; renderJobWorkspace(j); const inp = wsRoot().querySelector('#refNum'); if (inp) inp.focus(); return; }
+        if (act === 'refcancel') { S.refEdit = null; return renderJobWorkspace(j); }
+        if (act === 'refuse' || act === 'refset' || act === 'refclear') {
+          const num = act === 'refuse' ? a.dataset.num : act === 'refset' ? ((wsRoot().querySelector('#refNum') || {}).value || '').trim() : '';
+          if (act === 'refset' && !num) return;
+          const opts = act === 'refclear'
+            ? { method: 'DELETE', headers: { 'x-studio-user-id': ME.id } }
+            : { method: 'POST', headers: { 'content-type': 'application/json', 'x-studio-user-id': ME.id }, body: JSON.stringify({ jobNumber: num }) };
+          fetch('/api/jobs/' + encodeURIComponent(j.id) + '/ref', opts)
+            .then((r) => r.json().catch(() => ({})).then((d) => { if (!r.ok) throw new Error(d.error || ('Server ' + r.status)); return d; }))
+            .then(() => { S.refEdit = null; delete S.refs[j.id]; if (S.oldPdf) delete S.oldPdf[j.id]; return ctx.reload().then(() => { ctx.toast(act === 'refclear' ? 'Ref removed' : `Ref set: ${esc(num.toUpperCase())}`); ctx.render(); }); })
+            .catch((err) => ctx.toast(esc(err.message)));
+          return;
+        }
+        if (act === 'rvcall' && ctx.hasReview(j)) {
+          const rv = S.reviews && S.reviews[j.id] && S.reviews[j.id].data;
+          const f = rv && rv.findings.find((x) => x.key === a.dataset.key);
+          if (!f) return;
+          const call = a.dataset.call;
+          const myDec = rvMyCallOf(rv, f, ME);
+          if (myDec && myDec.decision === call) { S.rvNote = null; return postReview(j, f.key, null); } // pressed again: take back only your own stage's call
+          if (call === 'accept') { S.rvNote = null; return postReview(j, f.key, 'accept'); }
+          S.rvNote = { jobId: j.id, key: f.key, call };
+          renderJobWorkspace(j);
+          const inp = wsRoot().querySelector('#rvNoteIn'); if (inp) inp.focus();
+          return;
+        }
+        if (act === 'rvsave' && S.rvNote) { const n = S.rvNote, inp = wsRoot().querySelector('#rvNoteIn'); S.rvNote = null; return postReview(j, n.key, n.call, inp ? inp.value : ''); }
+        if (act === 'rvcancel') { S.rvNote = null; return renderJobWorkspace(j); }
+        if (act === 'oldpdfclear') { if (S.oldPdf) delete S.oldPdf[j.id]; return renderJobWorkspace(j); }
+        if (act === 'rescan' && ctx.API) {
+          S.rescanBusy = j.id;
+          renderJobWorkspace(j);
+          ctx.API.req('POST', '/api/jobs/' + encodeURIComponent(j.id) + '/folder-sync')
+            .then((r) => {
+              S.rescanBusy = null;
+              if (S.fx) { S.fx.checklistReport = null; S.fx.chkErr = ''; }
+              if (S.reviews) delete S.reviews[j.id];
+              if (S.refs) delete S.refs[j.id];
+              const notes = [];
+              if (r.newFiles) notes.push(`${r.newFiles} new/changed file${r.newFiles === 1 ? '' : 's'}`);
+              if (r.codeCheck) notes.push('code check updated');
+              if (r.preflight) notes.push('preflight updated');
+              if (r.qcChecklist) notes.push('QC checklist updated');
+              return ctx.reload().then(() => {
+                ctx.toast(notes.length ? `Folder scanned: ${notes.join(' · ')}` : 'Folder scanned: up to date.');
+                ctx.render();
+              });
+            })
+            .catch((err) => {
+              S.rescanBusy = null;
+              ctx.toast('<b>Rescan failed.</b> ' + esc(err.message));
+              renderJobWorkspace(j);
+            });
+          return;
+        }
+        if (act === 'f8json' && ctx.API) {
+          fetch('/api/jobs/' + encodeURIComponent(j.id) + '/labelling-copy?format=f8&copyId=' + encodeURIComponent(a.dataset.copy), { headers: { 'x-studio-user-id': ME.id } })
+            .then((r) => { if (!r.ok) throw new Error('Server ' + r.status); const name = (/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'copy.f8.json'; return r.blob().then((b) => ({ b, name })); })
+            .then(({ b, name }) => { const u = URL.createObjectURL(b), el = document.createElement('a'); el.href = u; el.download = name; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); ctx.toast(`Saved ${esc(name)}`); })
+            .catch((err) => ctx.toast('F8 JSON: ' + esc(err.message)));
+          return;
+        }
         if (act === 'veropen') { S.verOpen = S.verOpen === j.id ? null : j.id; S.verAi = null; S.verPdf = null; if (S.verOpen === j.id) S.dsec[j.id + ':files'] = true; return renderJobWorkspace(j); }
         if (act === 'verclose') { S.verOpen = null; S.verAi = null; S.verPdf = null; return renderJobWorkspace(j); }
         if (act === 'vergo' && ctx.API) {
@@ -1187,7 +1790,7 @@
       });
     }
 
-    return { renderDrawer, renderJobWorkspace, renderDraft, renderModal, runFlow, focusFlow, closeDrawer, bindDrawerEvents, outFiles, scoreOps };
+    return { renderDrawer, renderJobWorkspace, renderDraft, renderModal, runFlow, focusFlow, closeDrawer, bindDrawerEvents, outFiles, scoreOps, checksFor, tickedPastKeys, parsedChecklistFor };
   }
 
   root.SPMDrawer = { createDrawer };

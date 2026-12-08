@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noai, noimageai">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Style · Checked Drawing · Studio PM prototype</title>
+<meta name="description" content="The Checked Drawing style of Studio PM: colours, type, buttons, chips and panels, live from the demo's own CSS.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles.css?v=5">
+<link rel="stylesheet" href="../app.css?v=60">
+<script>try { var t = localStorage.getItem('spm-theme'); if (t) document.documentElement.dataset.spm = t; } catch (e) {}</script>
+<style>
+  body { overflow: auto; }
+  .sg { max-width: 1180px; margin: 0 auto; padding: 18px 24px 48px; }
+  .sg-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .sg-head a.back { color: var(--sub); font-size: 13px; text-decoration: none; }
+  .sg-head a.back:hover { color: var(--ink); }
+  .sg-head h1 { font-size: 22px; font-weight: 600; margin-top: 2px; }
+  .sg-head p { color: var(--sub); font-size: 13.5px; max-width: 720px; }
+  .sg h2 { font-size: 15px; font-weight: 600; margin: 26px 0 4px; }
+  .sg h2 + p { color: var(--sub); font-size: 13px; margin-bottom: 12px; max-width: 760px; }
+  .sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .sw div { background: var(--panel); border-radius: var(--r-s); overflow: hidden; font-size: 12px; }
+  .sw i { display: block; height: 52px; border-bottom: 1px solid var(--line); }
+  .sw b { display: block; padding: 7px 10px 0; font-family: var(--mono); font-weight: 500; }
+  .sw span { display: block; padding: 0 10px 8px; color: var(--sub); }
+  .ty { display: grid; gap: 10px; }
+  .ty > div { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: baseline; background: var(--panel); border-radius: var(--r-s); padding: 12px 14px; }
+  .ty .k { font: 12px var(--mono); color: var(--sub); }
+  .demo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--panel); border-radius: var(--r); padding: 16px 18px; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  .rules { display: grid; gap: 6px; list-style: none; font-size: 13.5px; }
+  .rules li { background: var(--panel); border-radius: var(--r-s); padding: 9px 12px; }
+  .rules b { font-weight: 600; }
+  .demo .box { margin: 0; flex: 1 1 260px; }
+</style>
+</head>
+<body>
+<div class="sg">
+  <header class="sg-head">
+    <div>
+      <a class="back" href="../">&larr; Back to the board</a>
+      <h1>Style: Checked Drawing</h1>
+      <p>One look for the board, the job page, the tour and the Illustrator panel. Like a checked technical drawing: charcoal paper, one orange pen for what needs a person, plain type, nothing that moves for show. Everything below is drawn by the demo's own CSS, so it is always current.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Theme"><button type="button" data-th="dark">Dark</button><button type="button" data-th="light">Light</button></div>
+  </header>
+
+  <h2>Colour</h2>
+  <p>Few colours, each with one job. Orange only for what needs action or is late; green for done or matching; amber for waiting or unsure. Brand tags use quiet tints so the brand never shouts over the status.</p>
+  <div class="sw" id="sw"></div>
+  <div class="sw" id="tags" style="margin-top:10px"></div>
+
+  <h2>Type</h2>
+  <p>IBM Plex Sans for words, IBM Plex Sans Thai for Thai, IBM Plex Mono for job numbers, times and counts (they line up in columns).</p>
+  <div class="ty">
+    <div><span class="k">Page title 22 / 600</span><span style="font-size:22px;font-weight:600;letter-spacing:-.01em">Today</span></div>
+    <div><span class="k">Section 13 / 600</span><span class="h3" style="margin:0">Needs attention</span></div>
+    <div><span class="k">Body 14 / 400</span><span>Unclaimed for more than 60 minutes. A Teams alert was sent to QC.</span></div>
+    <div><span class="k">Thai 14 / 400</span><span class="th" lang="th">เวอร์ชันใหม่จาก OSK-23877 เพิ่มบรรทัดสารก่อภูมิแพ้ตาม legend</span></div>
+    <div><span class="k">Mono 12.5</span><span class="mono">NRD-24208 · 09:00 · 2h 14m left</span></div>
+    <div><span class="k">Muted 12.5</span><span class="muted" style="font-size:12.5px">Ploy · claimed 06:40</span></div>
+  </div>
+
+  <h2>Buttons and choices</h2>
+  <p>Round pill buttons. One filled orange button per place, for the next step; the rest are plain. Small buttons inside panels and boxes.</p>
+  <div class="demo">
+    <button class="btn p" type="button">Send to Check</button>
+    <button class="btn" type="button">Visual compare…</button>
+    <button class="btn s p" type="button">Approve</button>
+    <button class="btn s" type="button">Remove marks</button>
+    <button class="btn" type="button" disabled>Replace text</button>
+    <span style="width:16px"></span>
+    <button class="choice" type="button" aria-pressed="true">Accept</button>
+    <button class="choice" type="button" aria-pressed="false">Reject</button>
+    <button class="choice" type="button" aria-pressed="false">Flag</button>
+    <div class="seg" role="group" aria-label="Example switch"><button type="button" aria-pressed="true">Pool</button><button type="button" aria-pressed="false">Mine</button></div>
+  </div>
+
+  <h2>Chips and tags</h2>
+  <p>Chips say a state in one or two words. Tags name a brand.</p>
+  <div class="demo">
+    <span class="chip">Sample</span><span class="chip acc">Late 25m</span><span class="chip ok">Pass</span><span class="chip wait">AI unsure 62%</span><span class="chip mono">NRD-24208</span>
+    <span class="tag" style="background:var(--t1)">Hazelbrook</span><span class="tag" style="background:var(--t3)">Purrfect</span><span class="tag" style="background:var(--t5)">Fresca</span>
+  </div>
+
+  <h2>Panels, boxes and numbers</h2>
+  <p>Panels hold a section; boxes inside a job page call for a decision (amber: check it, orange: act now). Numbers are big and plain.</p>
+  <div class="two">
+    <section class="panel"><h2 class="h3" style="margin-top:0">Who has what <span class="mono">live</span></h2>
+      <p class="muted" style="font-size:13px">A panel: one section of a page, radius 14, no border, sits one step lighter than the page.</p>
+      <div class="ramp" style="margin-top:12px"><i style="width:62%"></i></div>
+      <div class="ramp late" style="margin-top:8px"><i style="width:88%"></i></div>
+    </section>
+    <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="kpi"><span class="kl">Due today</span><b>7</b><span class="ks">2 late</span></div>
+      <div class="kpi"><span class="kl">In check</span><b>3</b><span class="ks">QC: Oat</span></div>
+      <div class="kpi"><span class="kl">Overnight</span><b>4</b><span class="ks">20:00 – 02:00</span></div>
+    </div>
+  </div>
+  <div class="demo" style="margin-top:12px;background:none;padding:0">
+    <div class="box wait"><h3>AI unsure (62%)</h3><p>Verify <b>printType, cutterWmm</b> against the source email.</p><div class="act"><button class="btn s p" type="button">Review &amp; clear</button></div></div>
+    <div class="box acc"><h3>Pool timeout · 1h 12m</h3><p>Unclaimed for more than 60 minutes. Teams alert sent.</p><div class="act"><button class="btn s p" type="button">Assign…</button></div></div>
+  </div>
+
+  <h2>Writing</h2>
+  <p>The words are part of the style.</p>
+  <ul class="rules">
+    <li><b>Plain verbs on buttons.</b> “Send to Check”, “Replace text”, “Remove marks”, not “Submit” or “OK”.</li>
+    <li><b>Say what happened and what to do.</b> “Nothing was replaced: a source file changed. Approve the text again.”</li>
+    <li><b>Player-facing text in full words.</b> Thai notes in Thai, code and docs in English.</li>
+    <li><b>Fake data only</b> in the demo, tests and docs: made-up brands, people and job numbers.</li>
+  </ul>
+</div>
+<script>
+(function () {
+  const SW = [
+    ['--page', 'Page'], ['--panel', 'Panel'], ['--panel2', 'Raised'], ['--line', 'Hairline'], ['--rule', 'Rule'],
+    ['--ink', 'Ink'], ['--sub', 'Muted text'], ['--acc', 'Accent: act now'], ['--ok', 'Done / match'], ['--wait', 'Waiting / unsure'],
+  ];
+  const draw = () => {
+    const c = getComputedStyle(document.documentElement);
+    document.getElementById('sw').innerHTML = SW.map(([n, l]) => `<div><i style="background:var(${n})"></i><b>${n}</b><span>${l} · ${c.getPropertyValue(n).trim()}</span></div>`).join('');
+    document.getElementById('tags').innerHTML = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<div><i style="background:var(--t${i})"></i><b>--t${i}</b><span>Brand tag · ${c.getPropertyValue('--t' + i).trim()}</span></div>`).join('');
+    const now = document.documentElement.dataset.spm === 'light' ? 'light' : 'dark';
+    document.querySelectorAll('[data-th]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.th === now)));
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-th]');
+    if (!b) return;
+    if (b.dataset.th === 'light') document.documentElement.dataset.spm = 'light'; else delete document.documentElement.dataset.spm;
+    try { localStorage.setItem('spm-theme', b.dataset.th === 'light' ? 'light' : ''); } catch (err) {}
+    draw();
+  });
+  draw();
+})();
+</script>
+</body>
+</html>

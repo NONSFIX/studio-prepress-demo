@@ -261,3 +261,6 @@ table.jobs tr.click:hover td { background: var(--hover); }
   .mylist { display: none; }
   .draft { grid-template-columns: 1fr; }
 }
+.rev.oldpdf { margin-top: 0; }
+.rev.oldpdf td { vertical-align: top; }
+.rev.oldpdf mark { background: var(--acc-soft); color: var(--ink); border-radius: 3px; padding: 0 2px; }

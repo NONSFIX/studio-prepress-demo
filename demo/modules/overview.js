@@ -5,7 +5,7 @@
 
   function createOverview(ctx) {
     const U = root.SPMUtils;
-    const { esc, hhmm, dayOf, fmtDay, cap, n0, dur, tag, ico, WD } = U;
+    const { esc, hhmm, dayOf, fmtDay, cap, n0, dur, tag, ico, WD, jobCode } = U;
 
     const HOURS = [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
     const LAST = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'];
@@ -30,18 +30,22 @@
       const ME = ctx.getMe();
       const M = ctx.M, A = ctx.A, O = ctx.O;
       const live = S.jobs.filter((j) => ctx.colOf(j));
-      const thisWk = O.week.reduce((x, d) => x + d.due, 0), lastWk = LAST.reduce((x, d) => x + sentOn(d), 0);
-      const delta = lastWk ? Math.round((thisWk - lastWk) / lastWk * 100) : 0;
+      // the cards count the jobs on the board; the load chart below is the studio's sample week (O.week, archive)
+      const weekEnd = O.week[O.week.length - 1].date;
+      const thisWk = S.jobs.filter((j) => j.status !== 'CANCELLED' && dayOf(j.deadlineAt) >= ctx.TODAY && dayOf(j.deadlineAt) <= weekEnd).length;
       const late = live.filter((j) => ctx.sla(j) !== 'ok' && !j.waiting), waiting = live.filter((j) => j.waiting);
       const sentToday = A.rows.filter((r) => r[0] === ctx.TODAY).length + S.jobs.filter((j) => j.status === 'SENT').length;
-      const dueToday = (O.week.find((d) => d.date === ctx.TODAY) || {}).due || 0;
-      const overnight = (O.week.find((d) => d.date === ctx.TODAY) || {}).overnight || 0;
+      const dueToday = S.jobs.filter((j) => j.status !== 'CANCELLED' && dayOf(j.deadlineAt) === ctx.TODAY).length;
+      const chartToday = (O.week.find((d) => d.date === ctx.TODAY) || {}).due || 0;
+      // came in between 20:00 last night and 02:00 today (Bangkok)
+      const nightFrom = new Date(ctx.TODAY + 'T20:00:00+07:00').getTime() - 864e5, nightTo = nightFrom + 6 * 3600e3;
+      const overnight = live.filter((j) => { const t = new Date(j.createdAt).getTime(); return t >= nightFrom && t < nightTo; }).length;
       const sameDay = live.filter((j) => ctx.leadOf(j) === 0 && dayOf(j.deadlineAt) === ctx.TODAY);
       const sameDayPool = sameDay.filter((j) => ctx.colOf(j) === 'todo').length;
       const unread = S.notices.filter((n) => !(S.seen[n.id] || []).includes(ME.name)).length;
 
       const kpi = (icon, label, value, sub) => `<div class="kpi"><span class="kl">${ico(icon, 15)}${label}</span><b class="mono">${value}</b><span class="ks">${sub}</span></div>`;
-      const kpis = kpi('board', 'Due this week', n0(thisWk), `<span class="${delta > 0 ? 'up' : 'dn'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}%</span> vs last wk`) +
+      const kpis = kpi('board', 'Due this week', n0(thisWk), 'on the board') +
         kpi('send', 'Sent today', sentToday, `of ${dueToday} due`) +
         kpi('fix', 'Same-day', sameDay.length, `${sameDayPool} in To do`) +
         kpi('warn', 'Late / risk', late.length, late.length ? esc(late.sort((x, y) => ctx.minsLeft(x) - ctx.minsLeft(y))[0].jobNumber) : 'All on time') +
@@ -59,7 +63,7 @@
           `<span class="ht ${lv.key}"><b class="mono">${d.total}</b>${lv.label}</span></div>`;
       }).join('');
       const heat = `<div class="heat"><div class="hrs">${HOURS.map((h) => `<span>${h}:00</span>`).join('')}</div>` +
-        `<div class="hgrid" role="img" aria-label="Jobs per hour, last week and this week. Today ${dueToday} due, ${level(dueToday).label}.">${cols}</div></div>` +
+        `<div class="hgrid" role="img" aria-label="Studio load sample: jobs per hour, last week and this week. Today ${chartToday} due, ${level(chartToday).label}.">${cols}</div></div>` +
         `<div class="hlegend"><span class="ramp3"><i class="c" style="--p:15%"></i><i class="c" style="--p:45%"></i><i class="c" style="--p:80%"></i>Fewer → more</span><span><i class="c over" style="--p:90%"></i>Very busy</span>` +
         `<span class="muted">Normal ~${O.normalDay}/day · faded = upcoming</span></div>`;
 
@@ -86,7 +90,7 @@
         if (j.waiting) { tags.push(`<span class="wtx">${ico('clock', 12)}${dur(Math.round((ctx.NOW - new Date(j.waiting.since)) / 60000))}</span>`); prio = Math.min(prio, 4); }
         return tags.length ? { j, tags, prio } : null;
       }).filter(Boolean).sort((a, b) => a.prio - b.prio || ctx.minsLeft(a.j) - ctx.minsLeft(b.j));
-      const att = attItems.map(({ j, tags }) => `<a class="arow" href="#job/${j.id}"><span class="mono">${esc(j.jobNumber)}</span><span class="an">${esc(j.jobName)}</span><span class="aw">${j.assignee ? esc(j.assignee.name) : 'Pool'}</span><span class="atags">${tags.join('')}</span></a>`).join('');
+      const att = attItems.map(({ j, tags }) => `<a class="arow" href="#job/${j.id}"><span class="mono">${esc(jobCode(j))}</span><span class="an">${esc(j.jobName)}</span><span class="aw">${j.assignee ? esc(j.assignee.name) : 'Pool'}</span><span class="atags">${tags.join('')}</span></a>`).join('');
 
       const ops = M.people.filter((x) => x.role === 'OPERATOR').map((x) => {
         const mine = live.filter((j) => j.assignee && j.assignee.id === x.id);
@@ -99,7 +103,13 @@
         return `<button class="op ${k}" type="button" data-opfilter="${esc(o.name)}" title="Filter board to ${esc(o.name)}"><span>${esc(o.name)}</span><span class="ob"><i style="width:${Math.max(6, o.n / maxN * 100)}%"></i></span><span class="mono">${o.n}</span><span class="ol">${l}</span></button>`;
       }).join('');
 
-      const drafts = `<div class="drafts"><h2 class="h3">Email drafts <span class="mono">${S.drafts.length}</span></h2>` + (S.drafts.map((d) => `<button class="arow dr2" type="button" data-draft="${d.id}"><span class="mono">${esc(d.proposed.jobNumber)}</span><span class="an">${esc(d.email.subject)}</span><span class="aw">${hhmm(d.email.receivedAt)}</span><span class="chip${d.confidence < 0.8 ? ' wait' : ' ok'}">${Math.round(d.confidence * 100)}%</span></button>`).join('') || '<p class="empty" style="padding:6px 0">No drafts.</p>') + '</div>';
+      // Inbox: client emails, as AI drafts waiting to be posted, or already a job (email → AI draft → job).
+      // Leads only on the server; every role sees it in the static demo, to show where jobs come from.
+      const mailed = S.jobs.filter((j) => j.sourceEmail).sort((x, y) => (y.sourceEmail.receivedAt || '').localeCompare(x.sourceEmail.receivedAt || ''));
+      const drafts = `<div class="drafts"><h2 class="h3">Inbox <span class="mono">${S.drafts.length} draft${S.drafts.length === 1 ? '' : 's'}</span></h2>` +
+        S.drafts.map((d) => `<button class="arow dr2" type="button" data-draft="${d.id}" title="AI draft from ${esc(d.email.from)}: open, check, post to pool"><span class="mono">${esc(d.proposed.jobNumber)}</span><span class="an">${esc(d.email.subject)}</span><span class="aw">${hhmm(d.email.receivedAt)}</span><span class="chip${d.confidence < 0.8 ? ' wait' : ' ok'}">Draft ${Math.round(d.confidence * 100)}%</span></button>`).join('') +
+        mailed.map((j) => `<a class="arow dr2" href="#job/${j.id}" title="Email from ${esc(j.sourceEmail.from)}, posted as a job"><span class="mono">${esc(jobCode(j))}</span><span class="an">${esc(j.sourceEmail.subject)}</span><span class="aw">${hhmm(j.sourceEmail.receivedAt)}</span><span class="chip acc">Job →</span></a>`).join('') +
+        (S.drafts.length || mailed.length ? '' : '<p class="empty" style="padding:6px 0">No email.</p>') + '</div>';
       const H = (t, right) => `<h2 class="h3">${t}${right ? ' ' + right : ''}</h2>`;
       const noteHeadRight = ctx.isLead() ? `<button class="btn s" type="button" data-newnotice>${ico('plus', 13)}New</button>` : `<span class="mono">${unread ? unread + ' unread' : 'All read'}</span>`;
       const teamsBtn = ctx.isLead() ? `<span class="ovact"><button class="btn s" type="button" data-teamsrep>${ico('send', 13)}Teams summary</button></span>` : '';
@@ -107,9 +117,9 @@
       if (unread) subParts.push(`<b>${unread}</b> unread`);
       const body = `<header class="ovh"><h1>Today</h1><p>${subParts.join(' · ')}</p>${teamsBtn}</header>` +
         `<div class="kpis">${kpis}</div>` +
-        `<div class="ovmain"><div class="stack ovleft"><section class="panel">${H('Load by hour', '<span class="mono">30 Nov – 11 Dec</span>')}${heat}</section>` +
+        `<div class="ovmain"><div class="stack ovleft"><section class="panel">${H('Studio load by hour', '<span class="chip">Sample</span> <span class="mono">30 Nov – 11 Dec</span>')}${heat}</section>` +
         `<section class="panel">${H('Who has what', '<span class="mono">live</span>')}<div class="ops">${people}</div></section></div>` +
-        `<section class="panel scroll">${ctx.isLead() ? drafts : ''}${H('Needs attention', '<a class="link" href="#board">Board →</a>')}${att || '<p class="empty">All clear.</p>'}</section>` +
+        `<section class="panel scroll">${ctx.isLead() || !ctx.API ? drafts : ''}${H('Needs attention', '<a class="link" href="#board">Board →</a>')}${att || '<p class="empty">All clear.</p>'}</section>` +
         `<section class="panel side scroll">${H('Notices', noteHeadRight)}<div class="notes">${notices}</div></section></div>`;
       ctx.view.innerHTML = `<div class="ov">${body}</div>`;
     }

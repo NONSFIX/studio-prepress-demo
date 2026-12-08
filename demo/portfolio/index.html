@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noai, noimageai">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Prepress Tool Kit · portfolio</title>
+<meta name="description" content="Case study in 16:9 slides: a job system for a packaging prepress studio, from client email to checked artwork. Fictional data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --page: #0F1011; --panel: #1A1B1D; --panel2: #232427; --line: #2C2E31; --rule: #3A3D41;
+  --ink: #EDEDEE; --sub: #9A9EA4; --acc: #F07F55; --acc-ink: #1A0F0A; --acc-soft: rgba(240,127,85,.13);
+  --ok: #6CC28B; --wait: #D9B45B;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #060607; color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+a { color: inherit; }
+.mono { font-family: var(--mono); }
+/* the deck: every slide is a 1600 x 900 stage, scaled to fit the window */
+.deck { position: fixed; inset: 0; display: grid; place-items: center; }
+.slide { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; margin: calc(-450px - 26px) 0 0 -800px; background: var(--page); overflow: hidden;
+  transform: scale(var(--k, 1)); opacity: 0; visibility: hidden; transition: opacity .35s; padding: 72px 88px; display: flex; flex-direction: column; }
+.slide.on { opacity: 1; visibility: visible; }
+.slide::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 40px 40px; opacity: .18; }
+.slide > * { position: relative; z-index: 1; }
+.k { font: 500 15px var(--mono); color: var(--acc); letter-spacing: .08em; text-transform: uppercase; }
+h1 { font-size: 76px; line-height: 1.04; letter-spacing: -.025em; font-weight: 700; }
+h2 { font-size: 46px; line-height: 1.1; letter-spacing: -.02em; font-weight: 600; margin-top: 10px; }
+.lede { font-size: 24px; line-height: 1.5; color: var(--sub); max-width: 980px; margin-top: 22px; }
+.foot { position: absolute; left: 88px; right: 88px; bottom: 30px; display: flex; justify-content: space-between; font: 13px var(--mono); color: var(--sub); z-index: 1; }
+/* a screen slide: text left, screen right */
+.split { display: grid; grid-template-columns: 360px 1fr; gap: 56px; flex: 1; min-height: 0; margin-top: 8px; }
+.split .txt { display: flex; flex-direction: column; justify-content: center; }
+.split .txt h2 { font-size: 40px; }
+.split .txt p { font-size: 19px; line-height: 1.55; color: var(--sub); margin-top: 16px; }
+.pts { list-style: none; margin-top: 26px; display: grid; gap: 14px; counter-reset: p; }
+.pts li { counter-increment: p; display: grid; grid-template-columns: 30px 1fr; gap: 10px; font-size: 17px; line-height: 1.45; }
+.pts li::before { content: counter(p); font: 500 13px var(--mono); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--acc-soft); color: var(--acc); margin-top: 1px; }
+.shot { align-self: center; border-radius: 14px; overflow: hidden; border: 1px solid var(--rule); box-shadow: 0 30px 80px rgba(0,0,0,.55); background: var(--panel); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot .bar { display: flex; gap: 6px; padding: 9px 12px; background: var(--panel2); border-bottom: 1px solid var(--line); }
+.shot .bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--rule); }
+.shot .bar span { margin-left: 10px; font: 12px var(--mono); color: var(--sub); }
+/* cover */
+.cover { justify-content: center; }
+.cover .row { display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; border-radius: 999px; padding: 12px 22px; border: 1px solid var(--rule); background: var(--panel2); font-size: 17px; font-weight: 500; text-decoration: none; }
+.btn.p { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 28px; }
+.chip { font: 13px var(--mono); padding: 5px 12px; border-radius: 999px; background: var(--panel); color: var(--sub); border: 1px solid var(--line); }
+.cover .peek { position: absolute; right: -120px; bottom: -60px; width: 900px; transform: rotate(-4deg); opacity: .5; z-index: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--rule); }
+.cover .peek img { display: block; width: 100%; }
+.cover .peek::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, var(--page) 10%, transparent 70%); }
+/* cards */
+.cards { display: grid; gap: 16px; margin-top: 40px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px 26px; }
+.card .n { font: 500 13px var(--mono); color: var(--acc); }
+.card h3 { font-size: 22px; margin: 8px 0 8px; line-height: 1.25; }
+.card p { font-size: 16px; line-height: 1.5; color: var(--sub); }
+.card .big { font-size: 56px; color: var(--ink); font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+/* flow */
+.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 44px; }
+.flow .st { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; position: relative; min-height: 210px; }
+.flow .st:not(:nth-child(5n))::after { content: '→'; position: absolute; right: -14px; top: 26px; color: var(--acc); font-size: 18px; z-index: 2; }
+.flow .st .n { font: 500 12px var(--mono); color: var(--acc); }
+.flow .st h3 { font-size: 19px; margin: 8px 0 6px; }
+.flow .st p { font-size: 14.5px; color: var(--sub); line-height: 1.45; }
+.flow .st.who::before { content: attr(data-who); position: absolute; right: 14px; top: 16px; font: 11px var(--mono); color: var(--sub); border: 1px solid var(--rule); border-radius: 999px; padding: 1px 8px; }
+/* table */
+table { width: 100%; border-collapse: collapse; margin-top: 36px; font-size: 17px; }
+th { text-align: left; font: 500 12.5px var(--mono); color: var(--sub); text-transform: uppercase; letter-spacing: .06em; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+td { padding: 16px 14px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.45; }
+td:first-child { font-family: var(--mono); color: var(--acc); white-space: nowrap; }
+td .s { color: var(--sub); font-size: 14.5px; display: block; }
+/* architecture */
+.arch { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 26px; margin-top: 44px; align-items: stretch; }
+.arch .col { display: grid; gap: 12px; align-content: start; }
+.arch .lab { font: 500 12.5px var(--mono); color: var(--sub); letter-spacing: .08em; }
+.arch .node { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.arch .node b { display: block; font-size: 18px; }
+.arch .node span { font-size: 14.5px; color: var(--sub); }
+.arch .core { background: var(--panel); border: 1px solid var(--acc); border-radius: 16px; padding: 26px; box-shadow: 0 0 0 6px var(--acc-soft); }
+.arch .core h3 { font-size: 24px; margin: 6px 0 14px; }
+.arch .core li { font-size: 16.5px; line-height: 1.5; color: var(--ink); margin-left: 18px; }
+/* controls (not printed) */
+.ctl { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; z-index: 5; background: rgba(26,27,29,.85); border: 1px solid var(--line); border-radius: 999px; padding: 6px 8px; backdrop-filter: blur(8px); }
+.ctl button { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--panel2); color: var(--ink); cursor: pointer; font-size: 15px; }
+.ctl button:hover { background: var(--rule); }
+.ctl .pg { font: 13px var(--mono); color: var(--sub); min-width: 64px; text-align: center; }
+.ctl a { font: 12.5px var(--sans); color: var(--sub); text-decoration: none; padding: 0 10px; }
+.ctl a:hover { color: var(--ink); }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+@media print {
+  @page { size: 16in 9in; margin: 0; }
+  html, body { overflow: visible; height: auto; background: var(--page); }
+  .deck { position: static; display: block; }
+  .slide { position: relative; left: 0; top: 0; margin: 0 !important; transform: none; opacity: 1; visibility: visible; width: 16in; height: 9in; page-break-after: always; break-after: page; zoom: .96; }
+  .ctl { display: none; }
+}
+</style>
+</head>
+<body>
+<main class="deck" id="deck" aria-roledescription="slide deck">
+
+<section class="slide cover" aria-label="Cover">
+  <div class="peek" aria-hidden="true"><img src="shots/today.png" alt=""></div>
+  <p class="k">Case study · packaging prepress</p>
+  <h1 style="margin-top:18px">Studio Prepress<br>Tool Kit</h1>
+  <p class="lede">A job system for a packaging prepress studio: it reads new jobs from email and job XML, puts them on a live board, checks the client’s copy against last year’s artwork, replaces the approved text in Illustrator, and checks the files before they go out.</p>
+  <div class="chips"><span class="chip">Next.js · TypeScript</span><span class="chip">PostgreSQL</span><span class="chip">Local AI (Ollama)</span><span class="chip">Illustrator CEP panel</span><span class="chip">Docker</span></div>
+  <div class="row"><a class="btn p" href="../">Open the live demo</a><a class="btn" href="../tour/">How it works</a></div>
+  <div class="foot"><span>NONSFIX · all brands, people and jobs are made up</span><span>← → to move · Save as PDF prints 16:9</span></div>
+</section>
+
+<section class="slide" aria-label="The problem">
+  <p class="k">02 · The problem</p>
+  <h2>About a hundred artwork jobs a day,<br>and every one can go wrong in a small way.</h2>
+  <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card"><p class="big">75–100</p><h3>jobs a day</h3><p>A studio of 16–30 people. Operators pick jobs, mostly brands they know, and check their own work before QC.</p></div>
+    <div class="card"><p class="big">1 letter</p><h3>is enough to reprint</h3><p>A new allergen, a percentage, “side” for “base”. The client sends a new copy; last year’s artwork holds the old words.</p></div>
+    <div class="card"><p class="big">5 places</p><h3>to look for one job</h3><p>Email, job XML, the NAS folder, change notices, the QC checklist: one job, many places to keep in your head.</p></div>
+  </div>
+  <p class="lede" style="margin-top:36px">Goal: one place where a job arrives, is worked, checked and sent, and where every check a person makes is written down.</p>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>2</span></div>
+</section>
+
+<section class="slide" aria-label="One job's flow">
+  <p class="k">03 · One job, end to end</p>
+  <h2>From the client’s email to checked artwork</h2>
+  <div class="flow">
+    <div class="st who" data-who="server"><p class="n">01</p><h3>Job comes in</h3><p>Email read by a local AI (every field quotes the email), job XML from the NAS, WJT change notices.</p></div>
+    <div class="st who" data-who="server"><p class="n">02</p><h3>Folder is read</h3><p>Labelling copy, briefing, cutter, last year’s job found in the job folder. New client files raise an alert.</p></div>
+    <div class="st who" data-who="web"><p class="n">03</p><h3>Text compare</h3><p>Every word of last year’s PDF against the new copy. Outlined text read by OCR, likely misreads marked.</p></div>
+    <div class="st who" data-who="web"><p class="n">04</p><h3>Two calls</h3><p>Operator, then QC, accept or reject each change. QC approves: one text file in the job folder.</p></div>
+    <div class="st who" data-who="Illustrator"><p class="n">05</p><h3>Replace text</h3><p>The panel finds the accepted changes in the .ai and marks each one. Rejected ones are left alone.</p></div>
+    <div class="st who" data-who="Illustrator"><p class="n">06</p><h3>Spec check</h3><p>Rules from the job sheet: font, size, squeeze, cutter, varnish. Boxes on a layer that does not print.</p></div>
+    <div class="st who" data-who="Illustrator"><p class="n">07</p><h3>Send to Check</h3><p>The .ai and PDF are fingerprinted, so QC checks exactly the files that were sent.</p></div>
+    <div class="st who" data-who="server"><p class="n">08</p><h3>QC reports</h3><p>Barcode check, preflight and the signed QC checklist read back from the folder.</p></div>
+    <div class="st who" data-who="web"><p class="n">09</p><h3>QC decides</h3><p>Review, visual compare, separations. Fix goes back with a reason; past mistakes return as checks.</p></div>
+    <div class="st who" data-who="web"><p class="n">10</p><h3>Sent &amp; archived</h3><p>Past Jobs and Insights: fix history by brand, QC trends for the lead.</p></div>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>3</span></div>
+</section>
+
+<section class="slide" aria-label="Today">
+  <p class="k">04 · Today</p>
+  <div class="split">
+    <div class="txt"><h2>The day at a glance</h2>
+      <ul class="pts"><li>Numbers from the live board: due, sent, same-day, late.</li><li>Inbox: client emails as AI drafts with how sure it is, or already a job.</li><li>Notices the team must confirm, with who has not read them yet.</li></ul></div>
+    <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>#today</span></div><img src="shots/today.png" alt="Today view: KPIs, studio load by hour, inbox with AI drafts, needs attention, notices" loading="lazy"></figure>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>4</span></div>
+</section>
+
+<section class="slide" aria-label="Board">
+  <p class="k">05 · Board</p>
+  <div class="split">
+    <div class="txt"><h2>Six columns, live on every screen</h2>
+      <ul class="pts"><li>To do, Doing, Waiting, Check, Fix, Ready to send.</li><li>A clock on every card; the AI flag and change alerts on the card itself.</li><li>Two people cannot take one job: every change checks the version first.</li></ul></div>
+    <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>#board</span></div><img src="shots/board.png" alt="Board with five showcase jobs across Doing, Waiting, Check, Fix and Ready to send" loading="lazy"></figure>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>5</span></div>
+</section>
+
+<section class="slide" aria-label="Job review">
+  <p class="k">06 · Job page</p>
+  <div class="split">
+    <div class="txt"><h2>A person makes the call</h2>
+      <ul class="pts"><li>What the automatic steps found, each line with where it came from and how sure it is.</li><li>Operator and QC calls kept apart, so neither overwrites the other.</li><li>Past mistakes on this brand come back as checks.</li></ul></div>
+    <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>#job/OSK-24412 · Review</span></div><img src="shots/review.png" alt="Job page review tab for OSK-24412" loading="lazy"></figure>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>6</span></div>
+</section>
+
+<section class="slide" aria-label="Text compare">
+  <p class="k">07 · Text compare</p>
+  <div class="split">
+    <div class="txt"><h2>New copy against last year’s artwork</h2>
+      <ul class="pts"><li>Old PDF beside the new copy, block by block; outlined text read by OCR, with the crop to check.</li><li>Changes inside a word, capitals and punctuation each get their own call.</li><li>QC approves: one text file in the job folder that the Illustrator panel trusts.</li></ul></div>
+    <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>#compare/NRD-24208</span></div><img src="shots/compare.png" alt="Text compare for NRD-24208 with OCR crop and Operator and QC calls" loading="lazy"></figure>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>7</span></div>
+</section>
+
+<section class="slide" aria-label="Illustrator panel">
+  <p class="k">08 · Illustrator panel</p>
+  <div class="split">
+    <div class="txt"><h2>The approved text goes into the .ai</h2>
+      <ul class="pts"><li>Replace finds each accepted change in the artwork and marks it in magenta.</li><li>Check specs boxes every fail (red) and warn (orange) on the artboard.</li><li>Finish removes the marks; Send to Check fingerprints the files.</li></ul></div>
+    <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>Illustrator · Studio PM panel</span></div><img src="shots/illustrator.png" alt="Illustrator panel demo after Replace text and Check specs on NRD-24208" loading="lazy"></figure>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>8</span></div>
+</section>
+
+<section class="slide" aria-label="QC and proofs">
+  <p class="k">09 · QC &amp; proofs</p>
+  <div class="split">
+    <div class="txt"><h2>Checks before every send</h2>
+      <ul class="pts"><li>Files sent match the files checked (SHA-256).</li><li>Barcode report, PitStop preflight and the signed QC checklist read from the job folder.</li><li>Visual compare with the last approved PDF, plate by plate, with ink coverage.</li></ul></div>
+    <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>#job/NRD-24208 · QC &amp; Proofs</span></div><img src="shots/qc.png" alt="QC and proofs tab for NRD-24208" loading="lazy"></figure>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>9</span></div>
+</section>
+
+<section class="slide" aria-label="Insights">
+  <p class="k">10 · Past jobs &amp; insights</p>
+  <div class="split">
+    <div class="txt"><h2>The studio remembers</h2>
+      <ul class="pts"><li>Every sent job (9,739 made-up ones here) searchable by brand, person or job number.</li><li>Fix history by brand and by kind of mistake.</li><li>Four views for the lead: volume &amp; brands, people &amp; time, mistakes &amp; quality, QC checks.</li></ul></div>
+    <figure class="shot"><div class="bar"><i></i><i></i><i></i><span>#insights</span></div><img src="shots/insights.png" alt="Insights view with QC analytics" loading="lazy"></figure>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>10</span></div>
+</section>
+
+<section class="slide" aria-label="Five jobs">
+  <p class="k">11 · In the demo</p>
+  <h2>Five jobs, five ways a job is handled</h2>
+  <p class="lede" style="font-size:18px;margin:14px 0 4px">Every job has the same set: job sheet, folder map, copy, review, text compare, calls, approved text, spec check, barcode, preflight and QC checklist.</p>
+  <table>
+    <thead><tr><th>Job</th><th>Came in</th><th>Where it is</th><th>What it shows</th></tr></thead>
+    <tbody>
+      <tr><td>VLK-24171</td><td>Job XML<span class="s">Party Mix 400g</span></td><td>Ready to send · Mint</td><td>Copy vs client template, Mint and QC agree, files verified, PDF text and all three reports pass</td></tr>
+      <tr><td>NRD-24901</td><td>Email · AI unsure<span class="s">Choco Drops 125g</span></td><td>Waiting · client</td><td>AI fields to check, last year’s PDF compared, text approved; asked the client to confirm the job number</td></tr>
+      <tr><td>OSK-24412</td><td>Change notice<span class="s">Cat Pouch Salmon 85g</span></td><td>Doing · Beam</td><td>Change checklist, client correction alert, text approved, spec check and preflight with a fail</td></tr>
+      <tr><td>NRD-24208</td><td>Manual<span class="s">Hazel Crisp Wafer 45g</span></td><td>Check · waiting for QC</td><td>The full path: OCR, Operator vs QC calls, approved text, spec boxes, QC reports</td></tr>
+      <tr><td>NRD-24825</td><td>New artwork<span class="s">Choco Drops 125g</span></td><td>Fix · QC round 2</td><td>Copy vs client template, round-2 spec check, failed barcode report and QC checklist</td></tr>
+    </tbody>
+  </table>
+  <p class="lede" style="font-size:18px;margin-top:22px">The demo’s job data is made by running the real server code on made-up job folders and PDFs, so the demo shows what the product does.</p>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>11</span></div>
+</section>
+
+<section class="slide" aria-label="How it runs">
+  <p class="k">12 · How it runs</p>
+  <h2>One server between the inbox and the operators</h2>
+  <div class="arch">
+    <div class="col"><span class="lab">WAYS IN</span>
+      <div class="node"><b>Outlook mailbox</b><span>Microsoft 365 or IMAP</span></div>
+      <div class="node"><b>Job XML on the NAS</b><span>read-only folder watcher</span></div>
+      <div class="node"><b>Job folders</b><span>copy, reports, client files</span></div>
+      <div class="node"><b>WJT change notices</b><span>parsed into checklists</span></div></div>
+    <div class="core"><span class="lab">STUDIO PM SERVER</span><h3>Next.js API · PostgreSQL · Docker</h3>
+      <ul><li>Local AI reads new-job emails; nothing leaves the studio</li><li>Workflow rules: pool, QC rounds, SLA, holds</li><li>PDF text, OCR, preflight and barcode readers</li><li>Optimistic locking and an audit log</li><li>Live updates to every open board</li></ul></div>
+    <div class="col"><span class="lab">PEOPLE &amp; TOOLS</span>
+      <div class="node"><b>Studio board</b><span>browser, for every role</span></div>
+      <div class="node"><b>Illustrator panel</b><span>approved text, spec boxes, Send to Check</span></div>
+      <div class="node"><b>Teams</b><span>late jobs, daily digest</span></div></div>
+  </div>
+  <div class="foot"><span>Studio Prepress Tool Kit</span><span>12</span></div>
+</section>
+
+<section class="slide cover" aria-label="What I built">
+  <p class="k">13 · What I built</p>
+  <h2>Designed by interview, built in slices</h2>
+  <div class="cards" style="grid-template-columns:repeat(4,1fr)">
+    <div class="card"><p class="big">70</p><h3>slices shipped</h3><p>Each one planned, built, tested and marked done in one roadmap.</p></div>
+    <div class="card"><p class="big">212</p><h3>automated tests</h3><p>Routes, PDF readers, the text compare and the workflow rules.</p></div>
+    <div class="card"><p class="big">3</p><h3>parts, one plan</h3><p>Web app and server, the Illustrator panel, and this static demo.</p></div>
+    <div class="card"><p class="big">0</p><h3>real client data</h3><p>Every brand, person and job here is made up.</p></div>
+  </div>
+  <div class="row"><a class="btn p" href="../">Open the live demo</a><a class="btn" href="../illustrator/">Illustrator panel</a><a class="btn" href="../tour/">How it works</a><a class="btn" href="../style/">Style</a></div>
+  <div class="foot"><span>NONSFIX · Studio Prepress Tool Kit</span><span>13</span></div>
+</section>
+
+</main>
+<nav class="ctl" aria-label="Slides"><button type="button" id="prev" aria-label="Previous slide">←</button><span class="pg mono" id="pg">1 / 13</span><button type="button" id="next" aria-label="Next slide">→</button><a href="../">Live demo</a><a href="#" id="print">Save as PDF</a></nav>
+<script>
+(function () {
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = Math.min(Math.max((parseInt(location.hash.slice(1), 10) || 1) - 1, 0), slides.length - 1);
+  const fit = () => document.documentElement.style.setProperty('--k', Math.min(innerWidth / 1600, (innerHeight - 64) / 900));
+  const show = (n) => {
+    i = Math.min(Math.max(n, 0), slides.length - 1);
+    slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', String(k !== i)); });
+    document.getElementById('pg').textContent = (i + 1) + ' / ' + slides.length;
+    history.replaceState(null, '', '#' + (i + 1));
+  };
+  addEventListener('resize', fit);
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  document.getElementById('next').onclick = () => show(i + 1);
+  document.getElementById('prev').onclick = () => show(i - 1);
+  document.getElementById('print').onclick = (e) => { e.preventDefault(); print(); };
+  fit();
+  show(i);
+})();
+</script>
+</body>
+</html>

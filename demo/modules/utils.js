@@ -47,6 +47,8 @@
     fix: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
     send: '<path d="M4 12 20 4l-6 16-3-7Z"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+    up: '<path d="m6 15 6-6 6 6"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
     overview: '<rect x="3.5" y="4" width="17" height="6" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7" rx="1.5"/><rect x="13" y="13" width="7.5" height="7" rx="1.5"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
@@ -190,7 +192,20 @@
 
   const addDays = (d, n) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
 
+  /** The job's Wave ID from its job sheet ('' when it has none). */
+  function waveOf(j) {
+    if (!j) return '';
+    if (j.waveId) return String(j.waveId);
+    const ss = j.jobSheet && j.jobSheet.sections;
+    if (!ss) return '';
+    for (const s of ss) for (const r of s.rows || []) if (/^wave\s*id$/i.test(String(r[0]).trim())) { const v = String(r[1] || '').trim(); if (/^[\w-]{1,20}$/.test(v)) return v; }
+    return '';
+  }
+  /** How a job is named on screen: job number and Wave ID (NRD000000_40000000), or the job number alone. */
+  const jobCode = (j) => { const w = waveOf(j); return j.jobNumber + (w ? '_' + w : ''); };
+
   root.SPMUtils = {
+    waveOf, jobCode,
     esc, clone, bkk, hhmm, dayOf, WD, MONTHS, WAITON, LEADW, CATS, PRINTS, PROGS,
     dur, fmtDay, cap, n0, pct, thb, med, hrs, fmtBytes, tag, I, ico, bkkIso,
     sha256Hex, hashBrowserFile, scallop, drawClouds, download, csvCell, parseCSV, monday, addDays,

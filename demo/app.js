@@ -20,6 +20,8 @@
       return data;
     },
   } : null;
+  // static demo: Review and Text compare answered from demo/data/mock-review.js (modules/demo-review.js)
+  const DEMO_RV = !API && window.SPMDemoReview;
 
   const NOW = new Date(M.demoNow);
   const TODAY = new Date(NOW.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
@@ -126,6 +128,7 @@
   }
 
   async function reload() {
+    if (!API) { if (S) S.reviews = {}; return; } // static demo: only the review calls change, so load them again
     const d = await API.req('GET', '/api/studio/bootstrap');
     applyBootstrap(d);
   }
@@ -140,7 +143,26 @@
     const g = (id) => ((scope.querySelector('#' + id) || {}).value || '').trim();
     if (f === 'check') {
       const cf = (x.cfAi && x.cfPdf) ? { ai: x.cfAi, pdf: x.cfPdf } : (M.demoMode !== false ? sampleCheckFiles(j) : null);
-      return sv(jobAct(j, 'submit_check', { checklist: { pdfJobNumber: j.jobNumber, pdfSigned: true, checkedBoxes: 14, totalBoxes: 14, selfChecksPassed: true }, ...(cf ? { checkFiles: cf } : {}) }), movedMsg(j, 'check'));
+      const pastMistakeKeys = drawerMod.tickedPastKeys ? drawerMod.tickedPastKeys(j, x) : [];
+      const qcc = drawerMod.parsedChecklistFor ? drawerMod.parsedChecklistFor(j, x) : null;
+      const useParsed = !!(qcc || M.demoMode === false);
+      const ao = qcc && qcc.stages && qcc.stages[0];
+      return sv(
+        jobAct(j, 'submit_check', {
+          checklist: {
+            pdfJobNumber: (qcc && qcc.foundJobNumber) || j.jobNumber,
+            pdfSigned: ao ? !!ao.signed : true,
+            checkedBoxes: ao ? ao.checked : 14,
+            totalBoxes: (ao && ao.total) || 14,
+            selfChecksPassed: true,
+            ...(useParsed ? { useParsedChecklist: true } : {}),
+            ...(pastMistakeKeys.length ? { pastMistakeKeys } : {}),
+          },
+          ...(cf ? { checkFiles: cf } : {}),
+        }),
+        movedMsg(j, 'check'),
+        () => { if (S.reviews) delete S.reviews[j.id]; }
+      );
     }
     if (f === 'aifix') return sv(jobAct(j, 'clear_ai_flag', { aiFix: { jobNumber: g('ai-no'), jobName: g('ai-name'), printType: g('ai-print') || undefined } }), 'AI flag cleared');
     if (f === 'mgrapprove') return sv(jobAct(j, 'mgr_approve', { note }), movedMsg(j, 'ready'));
@@ -298,6 +320,9 @@
     renderDrawer: (j) => drawerMod.renderDrawer(j),
     renderPanel: () => archiveMod.renderPanel(),
     archiveD: null,
+    RV: API || (DEMO_RV ? { req: (method, url, body) => DEMO_RV.req(method, url, body, ME) } : null),
+    hasReview: (j) => !!API || !!(DEMO_RV && j && DEMO_RV.has(j.id)),
+    oldPdfPage: DEMO_RV ? DEMO_RV.pageUrl : null,
   };
 
   const archiveMod = window.SPMArchive.createArchive(ctx);
@@ -307,13 +332,14 @@
   const overviewMod = window.SPMOverview.createOverview(ctx);
   const drawerMod = window.SPMDrawer.createDrawer(ctx);
   const cmdkMod = window.SPMCmdK ? window.SPMCmdK.createCmdK(ctx) : null;
+  const compareMod = window.SPMCompare && ctx.RV ? window.SPMCompare.createCompare(ctx) : null;
 
   const fresh = () => ({
     role: 'op', flags: {}, poolMine: true,
     fx: { pick: [], ticks: {}, op: null, shot: true, files: {}, waitOn: 'PM', pdf: 'valid', pdfFile: '' },
     draft: null, drafts: clone(M.drafts || []), brandFixes: clone(M.brandFixes || []),
     notices: clone(O.notices || []), seen: Object.fromEntries((O.notices || []).map((n) => [n.id, n.seen.slice()])),
-    openNote: {}, dsec: {}, jtab: {}, ctick: {}, jobs: clone(M.jobs), rev: {},
+    openNote: {}, dsec: {}, jtab: {}, ctick: {}, jobs: clone(M.showcase ? M.jobs.filter((j) => M.showcase.includes(j.id)) : M.jobs), rev: {}, // static demo: a few jobs, one way of handling each (the server's seed keeps them all)
     q: '', f: { mine: false, urgent: false, waiting: false, late: false, sameday: false, changed: false },
     bf: { brand: '', person: '', cat: '', prog: '' }, bmore: false, flow: null, fixPick: [], startAt: {},
     arch: archiveMod.ARCH0(), panel: null, modal: null, nextJobNo: 24970, rep: { kind: 'week', from: '' },
@@ -334,6 +360,13 @@
 
   function render() {
     const h = location.hash;
+    const cm = h.match(/^#compare\/(.+)$/);
+    if (cm && compareMod) {
+      renderTabs('board');
+      drawerMod.renderDrawer(null);
+      compareMod.render(decodeURIComponent(cm[1]));
+      return;
+    }
     const m = h.match(/^#job\/(.+)$/);
     const route = h === '#archive' ? 'archive' : h === '#insights' ? 'insights' : h === '#board' || m ? 'board' : 'today';
     renderTabs(route);
@@ -379,6 +412,7 @@
   archiveMod.bindArchiveEvents();
   drawerMod.bindDrawerEvents();
   if (cmdkMod) cmdkMod.bindCmdKEvents();
+  if (compareMod) compareMod.bind();
 
   window.addEventListener('hashchange', () => {
     if (!keepFlow) S.flow = null;

@@ -72,7 +72,7 @@
         const ov2 = ctx.view.querySelector('.ov'); if (ov2 && keepOvY) ov2.scrollTop = keepOvY;
         const jws2 = ctx.view.querySelector('.jws-main'); if (jws2 && keepJwsY) jws2.scrollTop = keepJwsY;
         ctx.getState().jobs.filter((j) => !known.has(j.id)).forEach((j) => {
-          ctx.toast(`New job <b>${esc(j.jobNumber)}</b> ${esc(j.jobName)} · ${esc(j.postedBy || 'Inbox')}. <a href="#job/${j.id}">Open it</a>`);
+          ctx.toast(`New job <b>${esc(root.SPMUtils.jobCode(j))}</b> ${esc(j.jobName)} · ${esc(j.postedBy || 'Inbox')}. <a href="#job/${j.id}">Open it</a>`);
         });
       } catch (e) { /* server busy or restarting: retry on next event or poll */ }
       finally {

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noai, noimageai">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Studio Prepress Tool Kit — how it works</title>
 <meta name="description" content="A one-minute motion walkthrough of the Studio Prepress Tool Kit: one packaging job from client email to checked, sent and archived artwork.">
@@ -208,6 +209,8 @@ section.blk > .wrap > p.sub { color: var(--sub); max-width: 62ch; margin-top: 12
 .fc .n { font: 500 12.5px var(--mono); color: var(--acc); letter-spacing: .06em; }
 .fc h3 { font-size: 18px; margin: 8px 0 6px; line-height: 1.3; }
 .fc p { font-size: 15px; color: var(--sub); }
+a.fc.lk { display: block; text-decoration: none; }
+a.fc.lk:hover .h3 { color: var(--acc); }
 
 .arch { display: grid; grid-template-columns: 1fr 70px 1.25fr 70px 1fr; align-items: center; margin-top: 34px; }
 .arch .col { display: grid; gap: 10px; }
@@ -255,7 +258,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: cent
 <header class="top">
   <div class="wrap">
     <div class="mark"><i aria-hidden="true"></i>Studio Prepress Tool Kit</div>
-    <nav aria-label="On this page"><a href="#watch">Walkthrough</a><a href="#features">Features</a><a href="#system">How it fits</a><a href="#stack">Built with</a></nav>
+    <nav aria-label="On this page"><a href="#watch">Walkthrough</a><a href="#features">Features</a><a href="#copyflow">Copy to artwork</a><a href="#system">How it fits</a><a href="#stack">Built with</a></nav>
     <a class="btn p" href="../">Open the live demo</a>
   </div>
 </header>
@@ -264,7 +267,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: cent
 <div class="hero wrap">
   <h1>One job, from client email to the archive</h1>
   <p class="lede">A job system for packaging prepress studios. It reads new jobs from email, puts them on a live board, checks the artwork PDF before it goes out, and remembers every fix. Watch one made-up job go all the way through.</p>
-  <div class="cta"><a class="btn p" href="#watch">Watch the walkthrough</a><a class="btn" href="../">Try the live demo</a></div>
+  <div class="cta"><a class="btn p" href="#watch">Watch the walkthrough</a><a class="btn" href="#copyflow">Copy to artwork</a><a class="btn" href="../">Try the live demo</a></div>
 </div>
 
 <div class="wrap player" id="watch">
@@ -454,6 +457,23 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: cent
       <div class="fc"><p class="n">06 · ARTWORK</p><p class="h3">Text into Illustrator</p><p>The approved text pack goes into named text boxes, with a report of every change.</p></div>
       <div class="fc"><p class="n">07 · ARCHIVE</p><p class="h3">Past Jobs and Insights</p><p>Search by brand or job number, fix history per brand, QC trends for the lead.</p></div>
       <div class="fc"><p class="n">08 · TEAM</p><p class="h3">Runs in the studio</p><p>Teams alerts and a daily digest, PIN sign-in, audit log, Docker and backups.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="blk" id="copyflow">
+  <div class="wrap">
+    <h2>From the client's copy to checked artwork</h2>
+    <p class="sub">The text side of a reloop job, on made-up job NRD-24208 (Hazel Crisp Wafer 45g). Each step opens in the live demo.</p>
+    <div class="feat">
+      <a class="fc lk" href="../#job/j24"><p class="n">01 · JOB FOLDER</p><p class="h3">The folder is read for you</p><p>Labelling copy, briefing, cutter and last year's job found in the NAS folder. A new client file raises a change alert.</p></a>
+      <a class="fc lk" href="../#compare/j24"><p class="n">02 · TEXT COMPARE</p><p class="h3">New copy vs last year's PDF</p><p>Every word of the old artwork checked against the copy. Outlined text is read by OCR; likely misreads are marked.</p></a>
+      <a class="fc lk" href="../#compare/j24"><p class="n">03 · TWO CALLS</p><p class="h3">Operator, then QC</p><p>Each change is accepted, rejected or flagged. QC's call wins; different calls are shown side by side.</p></a>
+      <a class="fc lk" href="../#compare/j24"><p class="n">04 · APPROVED TEXT</p><p class="h3">One file the panel trusts</p><p>QC approves: text v1 is saved in the job folder with its sources. A changed source stops the replace.</p></a>
+      <a class="fc lk" href="../illustrator/"><p class="n">05 · ILLUSTRATOR</p><p class="h3">Replace text in the .ai</p><p>The panel finds the accepted changes in the artwork and marks each in magenta. Rejected ones are left alone.</p></a>
+      <a class="fc lk" href="../illustrator/"><p class="n">06 · SPEC CHECK</p><p class="h3">Job sheet rules, boxed</p><p>Font, size, squeeze, cutter, varnish, clean-up. Red and orange boxes on a layer that does not print.</p></a>
+      <a class="fc lk" href="../illustrator/"><p class="n">07 · SEND TO CHECK</p><p class="h3">Files fingerprinted</p><p>Finish removes the marks; the .ai and PDF are hashed, so QC checks exactly the files that were sent.</p></a>
+      <a class="fc lk" href="../#job/j24"><p class="n">08 · QC REPORTS</p><p class="h3">Reports read back</p><p>Preflight, barcode check and the QC checklist from the folder, on the job page next to the review.</p></a>
     </div>
   </div>
 </section>

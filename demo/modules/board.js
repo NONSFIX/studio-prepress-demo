@@ -5,14 +5,14 @@
 
   function createBoard(ctx) {
     const U = root.SPMUtils;
-    const { esc, dur, cap, tag, ico, WAITON, drawClouds } = U;
+    const { esc, dur, cap, tag, ico, WAITON, drawClouds, jobCode } = U;
     const CORE_FILTERS = [['mine', 'Mine'], ['urgent', 'Urgent'], ['late', 'Late'], ['waiting', 'Waiting']];
 
     function visible(j) {
       const S = ctx.getState();
       const ME = ctx.getMe();
       const q = S.q.trim().toLowerCase();
-      if (q && !(j.jobNumber + ' ' + j.jobName + ' ' + j.brand.name + ' ' + (j.assignee ? j.assignee.name : '') + ' ' + (j.category || '') + ' ' + (j.program || '')).toLowerCase().includes(q)) return false;
+      if (q && !(jobCode(j) + ' ' + j.jobName + ' ' + j.brand.name + ' ' + (j.assignee ? j.assignee.name : '') + ' ' + (j.category || '') + ' ' + (j.program || '')).toLowerCase().includes(q)) return false;
       if (S.f.mine && !(j.assignee && j.assignee.id === ME.id)) return false;
       if (S.f.urgent && j.urgency !== 'URGENT') return false;
       if (S.f.waiting && !j.waiting) return false;
@@ -68,7 +68,7 @@
         : ctx.leftHtml(j);
 
       return `<a class="jc${stale ? ' stale' : ''}${esc3 ? ' esc' : ''}" href="#job/${j.id}" draggable="true" data-id="${j.id}"${openId === j.id ? ' aria-current="true"' : ''}>` +
-        `<div class="t"><span class="mono">${esc(j.jobNumber)}</span>${shownBadges}</div>` +
+        `<div class="t"><span class="code mono">${esc(jobCode(j))}</span>${shownBadges}</div>` +
         `<span class="nm">${esc(j.jobName)}</span>` +
         `<div class="m3"><span class="m3-l">${tag(j.brand)}<span class="who">${who}</span></span>${rightMeta}</div>` +
         `${ctx.ramp(j)}</a>`;

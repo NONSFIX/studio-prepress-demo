@@ -92,6 +92,9 @@
       };
     }
     const s = last.summary || { total: 0, found: 0, differs: 0, missing: 0 };
+    // outlined PDF checked on the .ai's live text (slice 46): say so; visual compare stays the main check
+    const fromAi = last.textFrom && last.textFrom.source === 'ai';
+    const aiNote = fromAi ? ` · PDF outlined: checked on the .ai's live text (${last.textFrom.fileName}); visual compare is the main check` : '';
     if (s.differs > 0 || s.missing > 0) {
       const label = (s.differs > 0 && s.missing > 0)
         ? `${s.differs + s.missing} issues`
@@ -103,8 +106,8 @@
         title: 'PDF text',
         state: 'bad',
         icon: '✕',
-        label,
-        detail: `${s.found}/${s.total} found, ${s.differs} differs, ${s.missing} missing`,
+        label: fromAi ? `${label} (.ai text)` : label,
+        detail: `${s.found}/${s.total} found, ${s.differs} differs, ${s.missing} missing${aiNote}`,
         openByDefault: true,
       };
     }
@@ -113,8 +116,8 @@
       title: 'PDF text',
       state: 'ok',
       icon: '✓',
-      label: `Pass (${s.total})`,
-      detail: `All ${s.total} keys found`,
+      label: fromAi ? `Pass (${s.total}, .ai text)` : `Pass (${s.total})`,
+      detail: `All ${s.total} keys found${aiNote}`,
       openByDefault: false,
     };
   }
@@ -248,8 +251,158 @@
     };
   }
 
+  function evalCodeCheck(j) {
+    const ccr = j && j.folderScan && j.folderScan.codeCheck;
+    if (!ccr) return null;
+    const xmlBarcodes = (j && j.jobSheet && Array.isArray(j.jobSheet.barcodes))
+      ? j.jobSheet.barcodes.map((b) => String((b && b.number) || '').replace(/\s+/g, '')).filter(Boolean)
+      : [];
+    if (ccr.kind === 'skipped') {
+      if (xmlBarcodes.length) {
+        return {
+          key: 'codechk',
+          title: 'Code check',
+          state: 'bad',
+          icon: '✕',
+          label: 'Skipped',
+          detail: `Skipped${ccr.skippedBy ? ' by ' + ccr.skippedBy : ''}, but job XML expects ${xmlBarcodes.length} barcode${xmlBarcodes.length === 1 ? '' : 's'}`,
+          openByDefault: true,
+        };
+      }
+      return {
+        key: 'codechk',
+        title: 'Code check',
+        state: 'muted',
+        icon: '○',
+        label: 'Skipped',
+        detail: `Skipped${ccr.skippedBy ? ' by ' + ccr.skippedBy : ''} (no barcodes in job XML)`,
+        openByDefault: false,
+      };
+    }
+    const seen = new Set((ccr.codes || []).map((c) => String(c.value || '').replace(/\s+/g, '')).filter(Boolean));
+    const missingXml = xmlBarcodes.filter((n) => !seen.has(n));
+    if (ccr.status === 'fail' || missingXml.length || (ccr.notFoundCount || 0) > 0) {
+      return {
+        key: 'codechk',
+        title: 'Code check',
+        state: 'bad',
+        icon: '✕',
+        label: missingXml.length ? `${missingXml.length} miss` : 'Fail',
+        detail: missingXml.length ? `XML barcode not in report: ${missingXml.join(', ')}` : `${ccr.fileName} reported failures`,
+        openByDefault: true,
+      };
+    }
+    if (ccr.status === 'warn') {
+      const wCount = (ccr.codes || []).reduce((n, c) => n + (c.checks || []).filter((m) => m.status === 'warn').length, 0);
+      return {
+        key: 'codechk',
+        title: 'Code check',
+        state: 'wait',
+        icon: '⚠',
+        label: wCount ? `${wCount} warn` : 'Warn',
+        detail: `${ccr.fileName} · ${wCount || 1} barcode warning${wCount === 1 ? '' : 's'}`,
+        openByDefault: true,
+      };
+    }
+    const cnt = (ccr.codes || []).length || ccr.foundCount || 0;
+    return {
+      key: 'codechk',
+      title: 'Code check',
+      state: 'ok',
+      icon: '✓',
+      label: cnt ? `Pass (${cnt})` : 'Pass',
+      detail: `${ccr.fileName} passed`,
+      openByDefault: false,
+    };
+  }
+
+  function evalPreflight(j) {
+    const pfr = j && j.folderScan && j.folderScan.preflight;
+    if (!pfr) return null;
+    const s = pfr.summary || { errors: 0, warnings: 0, fixes: 0 };
+    if (pfr.status === 'fail' || s.errors > 0) {
+      return {
+        key: 'preflight',
+        title: 'Preflight',
+        state: 'bad',
+        icon: '✕',
+        label: `${s.errors || 1} err`,
+        detail: `${pfr.fileName}${pfr.profile ? ' (' + pfr.profile + ')' : ''}: ${s.errors} error${s.errors === 1 ? '' : 's'}, ${s.warnings} warn`,
+        openByDefault: true,
+      };
+    }
+    if (pfr.status === 'warn' || s.warnings > 0) {
+      return {
+        key: 'preflight',
+        title: 'Preflight',
+        state: 'wait',
+        icon: '⚠',
+        label: `${s.warnings || 1} warn`,
+        detail: `${pfr.fileName}${pfr.profile ? ' (' + pfr.profile + ')' : ''}: ${s.warnings} warning${s.warnings === 1 ? '' : 's'}`,
+        openByDefault: true,
+      };
+    }
+    return {
+      key: 'preflight',
+      title: 'Preflight',
+      state: 'ok',
+      icon: '✓',
+      label: 'Pass',
+      detail: `${pfr.fileName}${pfr.profile ? ' (' + pfr.profile + ')' : ''} passed`,
+      openByDefault: false,
+    };
+  }
+
+  function evalQcChecklist(j) {
+    const qcc = j && j.folderScan && j.folderScan.qcChecklist;
+    if (!qcc || qcc.status === 'blank') return null;
+    const stages = Array.isArray(qcc.stages) ? qcc.stages : [];
+    const signedRoles = stages.filter((s) => s.signed).map((s) => s.role);
+    const ao = stages[0];
+    if (qcc.status === 'fail') {
+      return {
+        key: 'checklist',
+        title: 'Checklist',
+        state: 'bad',
+        icon: '✕',
+        label: qcc.jobNumberMatch === false ? 'Wrong job' : 'Incomplete',
+        detail: (qcc.reasons && qcc.reasons.join(' ')) || `${qcc.fileName} failed verification`,
+        openByDefault: true,
+      };
+    }
+    if (qcc.status === 'warn') {
+      return {
+        key: 'checklist',
+        title: 'Checklist',
+        state: 'wait',
+        icon: '⚠',
+        label: ao ? `${ao.checked}/${ao.total}` : 'Incomplete',
+        detail: (qcc.reasons && qcc.reasons.join(' ')) || `${qcc.fileName} incomplete`,
+        openByDefault: true,
+      };
+    }
+    const lbl = signedRoles.length > 1
+      ? signedRoles.join('+')
+      : ao && ao.total ? `A/O ${ao.checked}/${ao.total}` : 'Signed';
+    return {
+      key: 'checklist',
+      title: 'Checklist',
+      state: 'ok',
+      icon: '✓',
+      label: lbl,
+      detail: `${qcc.fileName}: ${signedRoles.join(', ') || 'A/O'} signed`,
+      openByDefault: false,
+    };
+  }
+
   function computeQcReadiness(j) {
     const items = [evalFiles(j), evalPdf(j), evalSpec(j), evalVisual(j)];
+    const cc = evalCodeCheck(j);
+    if (cc) items.push(cc);
+    const pf = evalPreflight(j);
+    if (pf) items.push(pf);
+    const chk = evalQcChecklist(j);
+    if (chk) items.push(chk);
     const byKey = {};
     let bad = 0, wait = 0, ok = 0, muted = 0;
     for (let i = 0; i < items.length; i++) {
@@ -264,7 +417,7 @@
     if (bad > 0) overall = { state: 'bad', label: `${bad} issue${bad === 1 ? '' : 's'}` };
     else if (wait > 0) overall = { state: 'wait', label: `${wait} warning${wait === 1 ? '' : 's'}` };
     else if (ok > 0 && muted === 0) overall = { state: 'ok', label: 'All clear' };
-    else if (ok > 0) overall = { state: 'ok', label: `${ok}/4 clear` };
+    else if (ok > 0) overall = { state: 'ok', label: `${ok}/${items.length} clear` };
     else overall = { state: 'muted', label: 'Not started' };
 
     const hasQcData = !!(
@@ -273,7 +426,8 @@
         (j.pdfChecks && j.pdfChecks.length) ||
         (j.specChecks && j.specChecks.length) ||
         (j.visualCompares && j.visualCompares.length) ||
-        j.referencePdf
+        j.referencePdf ||
+        (j.folderScan && (j.folderScan.codeCheck || j.folderScan.preflight || (j.folderScan.qcChecklist && j.folderScan.qcChecklist.status !== 'blank')))
       )
     );
     const showStrip = !!(j && (j.status !== 'POOL' || hasQcData));
