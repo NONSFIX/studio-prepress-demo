@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="robots" content="noai, noimageai">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Studio Prepress Tool Kit · portfolio</title>
-<meta name="description" content="Case study in 16:9 slides: a job system for a packaging prepress studio, from client email to checked artwork. Fictional data.">
+<title>Sarayut Rungsawang · Portfolio</title>
+<meta name="description" content="Portfolio in 16:9 slides: packaging prepress, AI video, the Roi-Kham game, and Studio Prepress Tool Kit, a job system for a packaging prepress studio.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
   --page: #0F1011; --panel: #1A1B1D; --panel2: #232427; --line: #2C2E31; --rule: #3A3D41;
   --ink: #EDEDEE; --sub: #9A9EA4; --acc: #F07F55; --acc-ink: #1A0F0A; --acc-soft: rgba(240,127,85,.13);
   --ok: #6CC28B; --wait: #D9B45B;
-  --sans: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --sans: 'IBM Plex Sans', 'IBM Plex Sans Thai', system-ui, sans-serif; --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -95,6 +95,33 @@ td .s { color: var(--sub); font-size: 14.5px; display: block; }
 .ctl .pg { font: 13px var(--mono); color: var(--sub); min-width: 64px; text-align: center; }
 .ctl a { font: 12.5px var(--sans); color: var(--sub); text-decoration: none; padding: 0 10px; }
 .ctl a:hover { color: var(--ink); }
+/* earlier work */
+.toc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 40px; max-width: 1180px; }
+.toc a { display: block; text-decoration: none; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.toc a:hover { border-color: var(--acc); }
+.toc .n { font: 500 13px var(--mono); color: var(--acc); }
+.toc b { display: block; font-size: 19px; margin-top: 6px; line-height: 1.3; }
+.toc span { display: block; font-size: 14.5px; color: var(--sub); margin-top: 4px; }
+.posters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin-top: 26px; }
+.posters figure { display: flex; flex-direction: column; gap: 12px; }
+.posters img { width: 100%; height: 430px; object-fit: cover; border-radius: 12px; border: 1px solid var(--rule); display: block; }
+.posters b { font-size: 18px; }
+.posters p { font-size: 14.5px; line-height: 1.45; color: var(--sub); margin-top: 4px; }
+.note { font-size: 15px; color: var(--sub); margin-top: 14px; max-width: 1180px; line-height: 1.5; }
+.note b { color: var(--wait); font-weight: 600; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; flex: 1; min-height: 0; margin-top: 30px; }
+.pipe { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-top: 30px; }
+.pipe div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.pipe b { display: block; font-size: 17px; }
+.pipe span { font-size: 13.5px; color: var(--sub); }
+.qr { display: flex; align-items: center; gap: 16px; }
+.qr img { width: 104px; height: 104px; background: #fff; border-radius: 8px; padding: 6px; }
+.rk { display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; flex: 1; min-height: 0; margin-top: 20px; }
+.rk .art { display: grid; gap: 12px; align-content: center; }
+.rk .art > img { width: 100%; border-radius: 12px; border: 1px solid var(--rule); display: block; }
+.rk .heroes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.rk .heroes img { width: 100%; height: 170px; object-fit: cover; object-position: top; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
+.h4 { font: 500 13px var(--mono); color: var(--sub); letter-spacing: .08em; text-transform: uppercase; margin-top: 26px; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
 @media print {
   @page { size: 16in 9in; margin: 0; }
@@ -109,13 +136,106 @@ td .s { color: var(--sub); font-size: 14.5px; display: block; }
 <main class="deck" id="deck" aria-roledescription="slide deck">
 
 <section class="slide cover" aria-label="Cover">
+  <div class="peek" aria-hidden="true"><img src="https://nonsfix.github.io/portfolio/img/posters/poster-01.jpg" alt="" style="height:640px;object-fit:cover"></div>
+  <p class="k">Portfolio · print production &amp; prepress</p>
+  <h1 style="margin-top:18px">Sarayut<br>Rungsawang</h1>
+  <p class="lede">Graphic Designer (Printing) · Prepress · Video content. I prepare print-ready packaging artwork every day for products now on retail shelves, and I build the content and tools around print: video from shot plan to final edit, and a job system for a prepress studio.</p>
+  <nav class="toc" aria-label="Contents">
+    <a href="#2"><span class="n">01</span><b>Retail packaging</b><span>Prepress decisions, board by board</span></a>
+    <a href="#4"><span class="n">02</span><b>AI video production</b><span>One-person short-form pipeline</span></a>
+    <a href="#5"><span class="n">03</span><b><span lang="th" style="display:inline;color:inherit;font-size:inherit;margin:0">ร้อยคำ</span> Roi-Kham</b><span>Web game, design and art direction</span></a>
+    <a href="#6"><span class="n">04</span><b>Prepress studio tools</b><span>Case study with a live demo</span></a>
+  </nav>
+  <div class="row"><a class="btn p" href="https://nonsfix.github.io/portfolio/Sarayut_Rungsawang_Resume.pdf">Resume (PDF)</a><a class="btn" href="https://github.com/NONSFIX">github.com/NONSFIX</a></div>
+  <div class="foot"><span>Khon Kaen, Thailand · able to travel</span><span>← → to move · Save as PDF prints 16:9</span></div>
+</section>
+
+<section class="slide" aria-label="Retail packaging boards">
+  <p class="k">00 · Retail packaging</p>
+  <h2>One prepress decision per board</h2>
+  <div class="posters">
+    <figure><img src="https://nonsfix.github.io/portfolio/img/posters/poster-01.jpg" alt="Board: colour separation of a retail pack"><figcaption><b>Colour separation</b><p>Photo split into four plates; black type on K100 only; solid red kept to two inks for an even solid.</p></figcaption></figure>
+    <figure><img src="https://nonsfix.github.io/portfolio/img/posters/poster-02.jpg" alt="Board: black text overprint"><figcaption><b>K text overprint</b><p>Small black type prints on top of colour, so a plate shift never leaves a white halo. Barcode on one plate only.</p></figcaption></figure>
+    <figure><img src="https://nonsfix.github.io/portfolio/img/posters/poster-03.jpg" alt="Board: half-line trapping"><figcaption><b>Half-line trapping</b><p>Traps sit on the shared edge, half into each colour, so neither shape grows visibly.</p></figcaption></figure>
+    <figure><img src="https://nonsfix.github.io/portfolio/img/posters/poster-04.jpg" alt="Board: plate check of a three-ink lid"><figcaption><b>Plate check</b><p>The lid prints in three inks only: C100, a spot brown and K100, each checked on its own plate; the date-code window stays clear.</p></figcaption></figure>
+  </div>
+  <p class="note"><b>Example only.</b> Retail packs already on sale (Thai version), used to explain the techniques. My production work is on the EU version of this packaging, so the real job files differ. Plate previews are simulated from product photos.</p>
+  <div class="foot"><span>Sarayut Rungsawang · Retail packaging</span><span>2</span></div>
+</section>
+
+<section class="slide" aria-label="Pre-press checklist">
+  <p class="k">00 · Retail packaging</p>
+  <h2>What I check before a file goes to press</h2>
+  <div class="two">
+    <ul class="pts" style="margin-top:6px;gap:22px;align-content:start">
+      <li style="font-size:20px">Text against the customer’s copy, in Thai and English</li>
+      <li style="font-size:20px">Dimensions and dieline against the spec</li>
+      <li style="font-size:20px">Black text on K100 only; two-ink solids kept clean</li>
+      <li style="font-size:20px">Overprint and knockout settings on every object</li>
+      <li style="font-size:20px">Trap direction and width on hard colour edges</li>
+      <li style="font-size:20px">Barcode on a single plate, quiet zone kept</li>
+      <li style="font-size:20px">Areas left clear for inkjet date coding</li>
+      <li style="font-size:20px">Final PDF compared against the last approved proof</li>
+    </ul>
+    <div style="display:grid;gap:16px;align-content:start;margin-top:6px"><div class="card"><p class="n">FROM CHECKLIST TO SOFTWARE</p><h3>The same checks, built into my own tools</h3><p>Text against the copy, dieline and colours against the job sheet, barcode and preflight reports, PDF against the approved text: the Studio Prepress Tool Kit (slides 6–18) turns this list into checks a studio runs on every job.</p></div>
+      <div class="card"><p class="n">THE SAME THINKING ON LABELS</p><h3>Flexo labels and sleeves need these checks most</h3><p>White under-print kept off overprint on clear and metallic stock, cutter and varnish on their own spot layers, small text above the minimum size, barcodes on one plate with the quiet zone kept. My tool checks each of these in Illustrator before the file is sent.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Sarayut Rungsawang · Retail packaging</span><span>3</span></div>
+</section>
+
+<section class="slide" aria-label="AI video production">
+  <p class="k">00 · AI video production</p>
+  <h2>Short-form video, from character sheet to final edit</h2>
+  <p class="lede" style="font-size:20px;margin-top:12px">A one-person workflow. The same planning works for product demos and how-to content about print: a sample on the table to a clip for sales and social.</p>
+  <div class="pipe">
+    <div><b>Character sheets</b><span>Midjourney · GPT Image</span></div>
+    <div><b>Shot prompts</b><span>written and refined shot by shot</span></div>
+    <div><b>Generation</b><span>ComfyUI on RunPod</span></div>
+    <div><b>Model tests</b><span>Seedance · MiniMax · LTX</span></div>
+    <div><b>Upscale &amp; voice</b><span>FlashVSR · TTS</span></div>
+    <div><b>Edit</b><span>DaVinci Resolve</span></div>
+  </div>
+  <table style="margin-top:26px">
+    <thead><tr><th>Piece</th><th>Model</th><th>Length</th><th>What it shows</th></tr></thead>
+    <tbody>
+      <tr><td>Scholar Journey</td><td>Seedance 2.5</td><td>14.2 s</td><td>Character from Roi-Kham, edited to 1080p with voice-over</td></tr>
+      <tr><td>Three-Hero Fight</td><td>MiniMax H3</td><td>15.1 s</td><td>Three heroes kept consistent with five reference sheets</td></tr>
+      <tr><td>Navi Commander</td><td>LTX 2.5</td><td>13.2 s</td><td>Shots timed 7 + 2 + 2 + 2 s from four designed first frames</td></tr>
+    </tbody>
+  </table>
+  <div class="qr" style="margin-top:22px"><img src="work/qr-video.svg" alt="QR code to the video portfolio"><a class="btn p" href="https://sarayut-ai-video-portfolio.flouk-full.chatgpt.site">Watch the video portfolio</a></div>
+  <div class="foot"><span>Sarayut Rungsawang · AI video</span><span>4</span></div>
+</section>
+
+<section class="slide" aria-label="Roi-Kham">
+  <p class="k">00 · Design &amp; art direction · live beta</p>
+  <h2><span lang="th">ร้อยคำ</span> Roi-Kham</h2>
+  <div class="rk">
+    <div>
+      <p class="lede" style="font-size:21px;margin-top:4px">A free web card game where players use Thai words as power against demons. Designed, coded and art-directed on my own.</p>
+      <p class="h4">What I did</p>
+      <ul class="pts" style="margin-top:12px"><li>Game design, code and visual direction</li><li>One consistent character style across all cards</li><li>Thai music and costume references throughout</li></ul>
+      <p class="h4">How it was tested</p>
+      <ul class="pts" style="margin-top:12px"><li>60,000+ word Thai database, built offline</li><li>Playtest with real players on 10 Nov 2026</li><li>Changes made from their feedback</li></ul>
+      <div class="qr" style="margin-top:26px"><img src="work/qr-roikham.svg" alt="QR code to roikham.net"><a class="btn p" href="https://roikham.net">Play at roikham.net</a></div>
+    </div>
+    <div class="art">
+      <img src="work/roikham.webp" alt="Roi-Kham game screen">
+      <div class="heroes"><img src="work/h-mali.webp" alt="Hero card: Mali"><img src="work/h-warrior.webp" alt="Hero card: warrior"><img src="work/h-archer.webp" alt="Hero card: archer"><img src="work/h-mage.webp" alt="Hero card: mage"></div>
+    </div>
+  </div>
+  <div class="foot"><span>Sarayut Rungsawang · Roi-Kham</span><span>5</span></div>
+</section>
+
+<section class="slide cover" aria-label="Prepress studio tools">
   <div class="peek" aria-hidden="true"><img src="shots/today.png" alt=""></div>
-  <p class="k">Case study · packaging prepress</p>
+  <p class="k">00 · Prepress studio tools · case study</p>
   <h1 style="margin-top:18px">Studio Prepress<br>Tool Kit</h1>
   <p class="lede">A job system for a packaging prepress studio: it reads new jobs from email and job XML, puts them on a live board, checks the client’s copy against last year’s artwork, replaces the approved text in Illustrator, and checks the files before they go out.</p>
   <div class="chips"><span class="chip">Next.js · TypeScript</span><span class="chip">PostgreSQL</span><span class="chip">Local AI (Ollama)</span><span class="chip">Illustrator CEP panel</span><span class="chip">Docker</span></div>
   <div class="row"><a class="btn p" href="../">Open the live demo</a><a class="btn" href="../tour/">How it works</a></div>
-  <div class="foot"><span>NONSFIX · all brands, people and jobs are made up</span><span>← → to move · Save as PDF prints 16:9</span></div>
+  <div class="foot"><span>All brands, people and jobs in this case study are made up</span><span>6</span></div>
 </section>
 
 <section class="slide" aria-label="The problem">
@@ -268,8 +388,22 @@ td .s { color: var(--sub); font-size: 14.5px; display: block; }
   <div class="foot"><span>NONSFIX · Studio Prepress Tool Kit</span><span>13</span></div>
 </section>
 
+<section class="slide" aria-label="What I bring">
+  <p class="k">00 · What I bring</p>
+  <h2>What I bring to a label and packaging printer</h2>
+  <div class="cards" style="grid-template-columns:repeat(4,1fr)">
+    <div class="card"><p class="n">01</p><h3>Hands-on prepress</h3><p>I know what makes a file print well, and what goes wrong on press when it doesn’t: separations, overprint, trapping, barcodes, dielines.</p></div>
+    <div class="card"><p class="n">02</p><h3>Content that sells print</h3><p>I can turn a printed sample into clear photos, demo files and short video for sales and social teams.</p></div>
+    <div class="card"><p class="n">03</p><h3>Clear communication</h3><p>I work in English every day with EU clients, and write guides the whole team can follow, in Thai and English.</p></div>
+    <div class="card"><p class="n">04</p><h3>I build my own tools</h3><p>When a task repeats, I design a tool or a workflow to make it faster and safer, and test it with the people who use it.</p></div>
+  </div>
+  <div class="row" style="display:flex;gap:12px;margin-top:40px;flex-wrap:wrap"><a class="btn p" href="https://nonsfix.github.io/portfolio/Sarayut_Rungsawang_Resume.pdf">Resume (PDF)</a><a class="btn" href="../">Studio Prepress live demo</a><a class="btn" href="https://roikham.net">roikham.net</a><a class="btn" href="https://github.com/NONSFIX">github.com/NONSFIX</a></div>
+  <p class="lede" style="font-size:20px;margin-top:30px">Khon Kaen, Thailand · able to travel</p>
+  <div class="foot"><span>Sarayut Rungsawang · Portfolio</span><span>18</span></div>
+</section>
+
 </main>
-<nav class="ctl" aria-label="Slides"><button type="button" id="prev" aria-label="Previous slide">←</button><span class="pg mono" id="pg">1 / 13</span><button type="button" id="next" aria-label="Next slide">→</button><a href="../">Live demo</a><a href="#" id="print">Save as PDF</a></nav>
+<nav class="ctl" aria-label="Slides"><button type="button" id="prev" aria-label="Previous slide">←</button><span class="pg mono" id="pg">1 / 19</span><button type="button" id="next" aria-label="Next slide">→</button><a href="../">Live demo</a><a href="#" id="print">Save as PDF</a></nav>
 <script>
 (function () {
   const slides = [...document.querySelectorAll('.slide')];
@@ -281,6 +415,12 @@ td .s { color: var(--sub); font-size: 14.5px; display: block; }
     document.getElementById('pg').textContent = (i + 1) + ' / ' + slides.length;
     history.replaceState(null, '', '#' + (i + 1));
   };
+  const pad = (n) => String(n).padStart(2, '0');
+  slides.forEach((s, k) => {
+    const kk = s.querySelector('.k'); if (kk && /^\d\d · /.test(kk.textContent)) kk.textContent = pad(k + 1) + kk.textContent.slice(2);
+    const f = s.querySelector('.foot span:last-child'); if (f && /^\d+$/.test(f.textContent.trim())) f.textContent = String(k + 1);
+  });
+  addEventListener('hashchange', () => show((parseInt(location.hash.slice(1), 10) || 1) - 1));
   addEventListener('resize', fit);
   addEventListener('keydown', (e) => {
     if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(i + 1); }
