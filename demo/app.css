@@ -847,6 +847,57 @@ button.link:hover { color: var(--acc); }
 .rv-st-other { opacity: .9; }
 .rv-stage-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12.5px; }
 
+/* ---------- Next-action banner & Self-check blocker list (slice 71) ---------- */
+.nextact { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); margin-bottom: 10px; }
+.nextact.accent { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); background: color-mix(in srgb, var(--acc) 8%, var(--panel)); }
+.nextact.ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
+.nextact.wait { border-color: color-mix(in srgb, var(--wait) 55%, var(--line)); background: color-mix(in srgb, var(--wait) 8%, var(--panel)); }
+.nextact.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
+.nextact-k { font-family: var(--mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 3px 7px; border-radius: 999px; background: var(--panel2, var(--bg)); color: var(--sub); flex: 0 0 auto; }
+.nextact.accent .nextact-k { background: var(--acc); color: #161412; }
+.nextact.ok .nextact-k { background: var(--ok); color: #121814; }
+.nextact.wait .nextact-k { background: var(--wait); color: #1b160d; }
+.nextact.bad .nextact-k { background: var(--bad); color: #fff; }
+.nextact-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nextact-body b { font-size: 13.5px; font-weight: 600; }
+.nextact-body small { font-size: 12px; color: var(--sub); }
+.nextact-acts { display: flex; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; }
+@media (max-width: 720px) { .nextact { flex-wrap: wrap; } .nextact-acts { width: 100%; justify-content: flex-end; } }
+
+.send-blockers { margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); background: var(--bad-soft); display: grid; gap: 6px; }
+.send-blk-hdr { font-size: 12px; font-weight: 700; color: var(--bad-t, var(--bad)); text-transform: uppercase; letter-spacing: .04em; }
+.send-blk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--ink); }
+.send-ready { margin-top: 12px; padding: 8px 11px; border-radius: 8px; background: var(--ok-soft); color: var(--ok-t, var(--ok)); font-size: 12.5px; font-weight: 600; }
+
+/* ---------- Suggested calls & QC proposed verdict (slice 74) ---------- */
+.cmp-sug { background: var(--ok-soft); color: var(--ok-t, var(--ok)); border: 1px dashed color-mix(in srgb, var(--ok) 55%, transparent); }
+.rvf-acts .btn.rv-suggested { border-style: dashed; border-color: var(--ok); color: var(--ok-t, var(--ok)); }
+.qcverdict { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); margin-bottom: 12px; display: grid; gap: 8px; }
+.qcverdict.ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); background: color-mix(in srgb, var(--ok) 8%, var(--panel)); }
+.qcverdict.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
+.qcverdict.wait { border-color: color-mix(in srgb, var(--wait) 55%, var(--line)); background: color-mix(in srgb, var(--wait) 8%, var(--panel)); }
+.qcv-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.qcv-top > div:first-child { display: grid; gap: 2px; }
+.qcv-top b { font-size: 14px; }
+.qcv-top small { font-size: 12px; color: var(--sub); }
+.qcv-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.qcv-list { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 12.5px; color: var(--ink); }
+
+/* ---------- Cross-job "My Calls" inbox (slice 75) ---------- */
+.calls { flex: 1; min-height: 0; overflow-y: auto; padding: 18px max(20px, calc((100% - 1140px) / 2)) 60px; display: flex; flex-direction: column; gap: 12px; }
+.calls-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.calls-acts { display: flex; gap: 6px; align-items: center; }
+.calls-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.calls-keys { font-size: 12px; }
+.calls-keys kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; font-family: var(--mono); font-size: 11px; }
+.call-job { display: flex; flex-direction: column; gap: 6px; }
+.call-job-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.call-job-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.call-job-link { font-weight: 700; text-decoration: none; color: var(--acc); }
+.call-job-link:hover { text-decoration: underline; }
+.call-job-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.call-row.is-cur { background: color-mix(in srgb, var(--acc) 7%, transparent); border-radius: 6px; padding-left: 8px; padding-right: 8px; margin-left: -8px; margin-right: -8px; }
+
 
 /* spec check grouped by result */
 .spec-grp { margin-top: 6px; }
@@ -854,3 +905,14 @@ button.link:hover { color: var(--acc); }
 .spec-grp > .pdfchk-list { margin-top: 4px; }
 .top .demolinks { display: flex; flex: none; gap: 12px; white-space: nowrap; }
 @media (max-width: 1280px) { .top .demolinks { display: none; } }
+
+/* Slice 78 (P2-11): "Since Round N" fix-round diff card */
+.rdiff { margin: 10px 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.rdiff-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rdiff-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.rdiff-ask { margin: 6px 0 0; font-size: 12.5px; color: var(--sub); }
+.rdiff-warn { margin: 6px 0 0; padding: 6px 8px; border-radius: 6px; background: rgba(196, 61, 43, .08); color: #b53424; font-size: 12px; font-weight: 500; }
+.rdiff-row { margin-top: 5px; font-size: 12.5px; line-height: 1.45; }
+.rdiff-row.ok b { color: var(--ok); }
+.rdiff-row.bad b { color: #b53424; }
+.rdiff-row.muted { font-size: 12px; color: var(--sub); }

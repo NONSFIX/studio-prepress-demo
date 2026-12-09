@@ -131,6 +131,7 @@
     if (!API) { if (S) S.reviews = {}; return; } // static demo: only the review calls change, so load them again
     const d = await API.req('GET', '/api/studio/bootstrap');
     applyBootstrap(d);
+    if (callsMod && location.hash !== '#calls') callsMod.refresh(true);
   }
 
   function sv(promise, msg, after) {
@@ -142,7 +143,8 @@
     const scope = rootEl || view;
     const g = (id) => ((scope.querySelector('#' + id) || {}).value || '').trim();
     if (f === 'check') {
-      const cf = (x.cfAi && x.cfPdf) ? { ai: x.cfAi, pdf: x.cfPdf } : (M.demoMode !== false ? sampleCheckFiles(j) : null);
+      const effCf = drawerMod.effectiveCheckFilesFor ? drawerMod.effectiveCheckFilesFor(j, x) : { ai: x.cfAi, pdf: x.cfPdf };
+      const cf = (effCf.ai && effCf.pdf) ? { ai: effCf.ai, pdf: effCf.pdf } : (M.demoMode !== false ? sampleCheckFiles(j) : null);
       const pastMistakeKeys = drawerMod.tickedPastKeys ? drawerMod.tickedPastKeys(j, x) : [];
       const qcc = drawerMod.parsedChecklistFor ? drawerMod.parsedChecklistFor(j, x) : null;
       const useParsed = !!(qcc || M.demoMode === false);
@@ -189,7 +191,22 @@
   let keepFlow = false;
   function openFlow(j, flow) {
     S.flow = flow;
-    S.fx = { pick: [], ticks: {}, op: null, shot: true, files: { 0: true, 1: true }, waitOn: 'PM', pdf: 'valid', pdfFile: '' };
+    const files = {};
+    if (flow === 'sent') {
+      drawerMod.outFiles(j).forEach((_, i) => { files[i] = true; });
+    } else {
+      files[0] = true; files[1] = true;
+    }
+    S.fx = { pick: [], ticks: {}, op: null, shot: true, files, waitOn: 'PM', pdf: 'valid', pdfFile: '', draftNote: '', draftCount: 0 };
+    if (flow === 'fix' && window.QCReadiness && window.QCReadiness.computeQcVerdict) {
+      const rv = S.reviews && S.reviews[j.id] && S.reviews[j.id].data;
+      const v = window.QCReadiness.computeQcVerdict(j, { review: rv, allowedTypes: M.mistakeTypes });
+      if (v && v.issues.length) {
+        S.fx.pick = v.draftTypes.slice();
+        S.fx.draftNote = v.draftNote;
+        S.fx.draftCount = v.issues.length;
+      }
+    }
     if (location.hash === '#job/' + j.id) { render(); drawerMod.focusFlow(); }
     else { keepFlow = true; location.hash = '#job/' + j.id; }
   }
@@ -333,6 +350,7 @@
   const drawerMod = window.SPMDrawer.createDrawer(ctx);
   const cmdkMod = window.SPMCmdK ? window.SPMCmdK.createCmdK(ctx) : null;
   const compareMod = window.SPMCompare && ctx.RV ? window.SPMCompare.createCompare(ctx) : null;
+  const callsMod = window.SPMCalls && API ? window.SPMCalls.createCalls(ctx) : null;
 
   const fresh = () => ({
     role: 'op', flags: {}, poolMine: true,
@@ -351,12 +369,19 @@
     const live = S.jobs.filter((j) => colOf(j)).length;
     const sent = archiveMod.allRows().length;
     const unread = S.notices.filter((n) => !(S.seen[n.id] || []).includes(ME.name)).length;
+    const callsN = S.callsCount || 0;
     document.getElementById('tabs').innerHTML =
       `<a href="#today"${route === 'today' ? ' aria-current="page"' : ''}>${ico('overview', 16)}Today${unread ? ` <span class="n hot" title="Unread notices">${unread}</span>` : ''}</a>` +
+      (callsMod ? `<a href="#calls"${route === 'calls' ? ' aria-current="page"' : ''}>${ico('check', 16)}Calls${callsN ? ` <span class="n hot" title="Open calls waiting for you">${callsN}</span>` : ''}</a>` : '') +
       `<a href="#board"${route === 'board' ? ' aria-current="page"' : ''}>${ico('board', 16)}Board <span class="n">${live}</span></a>` +
       `<a href="#archive"${route === 'archive' ? ' aria-current="page"' : ''}>${ico('archive', 16)}Past Jobs <span class="n">${n0(sent)}</span></a>` +
       `<a href="#insights"${route === 'insights' ? ' aria-current="page"' : ''}>${ico('insights', 16)}Insights</a>`;
   }
+  ctx.renderTabsOnly = () => {
+    const h = location.hash;
+    const route = h === '#calls' ? 'calls' : h === '#archive' ? 'archive' : h === '#insights' ? 'insights' : (h === '#board' || /^#(job|compare)\//.test(h)) ? 'board' : 'today';
+    renderTabs(route);
+  };
 
   function render() {
     const h = location.hash;
@@ -365,6 +390,13 @@
       renderTabs('board');
       drawerMod.renderDrawer(null);
       compareMod.render(decodeURIComponent(cm[1]));
+      return;
+    }
+    if (h === '#calls' && callsMod) {
+      S.bmore = false; S.arch.more = false; S.panel = null;
+      renderTabs('calls');
+      drawerMod.renderDrawer(null);
+      callsMod.render();
       return;
     }
     const m = h.match(/^#job\/(.+)$/);
@@ -413,6 +445,7 @@
   drawerMod.bindDrawerEvents();
   if (cmdkMod) cmdkMod.bindCmdKEvents();
   if (compareMod) compareMod.bind();
+  if (callsMod) callsMod.bind();
 
   window.addEventListener('hashchange', () => {
     if (!keepFlow) S.flow = null;
@@ -469,6 +502,7 @@
   if (roleSel) roleSel.addEventListener('change', () => {
     S.role = roleSel.value; ME = person(ROLE_USER[S.role] || M.currentUserId);
     S.flow = null; S.draft = null; S.modal = null; setWho(); render();
+    if (callsMod && location.hash !== '#calls') callsMod.refresh(true);
     toast(`You are now <b>${esc(ME.name)}</b> (${ROLE_NAME[S.role]})`);
   });
 
@@ -528,5 +562,6 @@
   }
 
   render();
+  if (callsMod && location.hash !== '#calls') callsMod.refresh(true);
   if (API && window.SPMLiveSync) window.SPMLiveSync.startLiveSync(ctx);
 })();

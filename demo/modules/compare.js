@@ -166,20 +166,27 @@
       return out.length ? `<div class="rv-stages">${out.join('')}</div>` : '';
     }
 
+    const isSuggested = (c, myStage) => (root.QCReadiness && root.QCReadiness.isSuggestedChange
+      ? root.QCReadiness.isSuggestedChange(c, myStage)
+      : Boolean(c && c.level === 'sure' && !c.small && !c.ocr && !(myStage === 'qc' && c.stages && c.stages.op && c.stages.op.decision && c.stages.op.decision !== 'accept')));
+
     function changeRow(d, c) {
+      const myStage = myStageOf(d);
       const myDec = myCallOf(d, c);
       const myCall = myDec && myDec.decision;
       const effCall = c.decision && c.decision.decision;
+      const suggested = !myCall && isSuggested(c, myStage);
       const lv = c.small ? ['OCR misread?', ''] : LEVEL[c.level] || [c.level, ''];
       const sd = said(c);
       const editing = C.note && C.note.key === c.key;
-      const btn = (k, label) => `<button class="btn s rv-${k}" type="button" data-cmp="call" data-key="${esc(c.key)}" data-call="${k}" aria-pressed="${myCall === k}">${label}</button>`;
+      const btn = (k, label) => `<button class="btn s rv-${k}${suggested && k === 'accept' ? ' rv-suggested' : ''}" type="button" data-cmp="call" data-key="${esc(c.key)}" data-call="${k}" aria-pressed="${myCall === k}">${label}</button>`;
       const stagesHtml = stagePills(d, c);
-      return `<li class="cmp-c${myCall ? ' rv-is-' + myCall : effCall ? ' rv-is-' + effCall : ''}${C.cur === c.key ? ' is-cur' : ''}" data-ckey="${esc(c.key)}" tabindex="-1">` +
-        `<div class="cmp-c-main"><p class="cmp-said"><b class="cmp-words">${esc(sd.words)}</b> <span class="cmp-edit">${sd.marks}</span> <span class="chip cmp-lv"${c.small ? ' title="Read by OCR and only one or two characters differ: most likely a misread, not a copy change"' : ` title="How sure the match is: ${esc(c.level)}"`}>${lv[0]}</span></p>` +
+      const sugChip = suggested ? ' <span class="chip cmp-sug" title="Live-text sure match — confirm individually or with Confirm suggested">Suggested: Accept</span>' : '';
+      return `<li class="cmp-c${myCall ? ' rv-is-' + myCall : effCall ? ' rv-is-' + effCall : ''}${suggested ? ' is-sug' : ''}${C.cur === c.key ? ' is-cur' : ''}" data-ckey="${esc(c.key)}" tabindex="-1">` +
+        `<div class="cmp-c-main"><p class="cmp-said"><b class="cmp-words">${esc(sd.words)}</b> <span class="cmp-edit">${sd.marks}</span> <span class="chip cmp-lv"${c.small ? ' title="Read by OCR and only one or two characters differ: most likely a misread, not a copy change"' : ` title="How sure the match is: ${esc(c.level)}"`}>${lv[0]}</span>${sugChip}</p>` +
         stagesHtml +
         (editing ? `<div class="rvf-note"><input class="field" id="cmpNoteIn" maxlength="500" placeholder="${C.note.call === 'reject' ? 'Why is it wrong? (optional)' : 'What to check? (optional)'}"><button class="btn s p" type="button" data-cmp="save">${C.note.call === 'reject' ? 'Reject' : 'Flag'}</button><button class="btn s" type="button" data-cmp="cancel">Cancel</button></div>` : '') +
-        `</div><div class="rvf-acts" role="group" aria-label="Your ${STAGE_LBL[myStageOf(d)]} call on ${esc(fieldOf(c) + ': ' + plain(c))}">${btn('accept', 'Accept')}${btn('reject', 'Reject')}${btn('flag', 'Flag')}</div></li>`;
+        `</div><div class="rvf-acts" role="group" aria-label="Your ${STAGE_LBL[myStage]} call on ${esc(fieldOf(c) + ': ' + plain(c))}">${btn('accept', 'Accept')}${btn('reject', 'Reject')}${btn('flag', 'Flag')}</div></li>`;
     }
 
     /**
@@ -248,15 +255,24 @@
       const head = `<header class="cmp-head">${back}<div><h2 class="h2"><span class="mono">${esc(job ? U.jobCode(job) : d.jobNumber)}</span> Text compare</h2><p class="muted cmp-name">${esc(d.jobName)}</p></div></header>`;
       const ck = d.check;
       if (!ck) {
+        if (d.autoCompare && d.autoCompare.running) {
+          view.innerHTML = `<div class="cmp">${head}<section class="panel"><p class="empty"><b>Comparing old PDF${d.autoCompare.fileName ? ' ' + esc(d.autoCompare.fileName) : ''} automatically…</b><br>Outlined artwork takes ~1 minute with OCR. This page will update as soon as it finishes.</p></section></div>`;
+          if (!C.pollTimer) {
+            C.pollTimer = setTimeout(() => { C.pollTimer = null; if (C.jobId === d.jobId && location.hash === '#compare/' + C.jobId && !C.busy) load(C.jobId); }, 4000);
+          }
+          return;
+        }
         view.innerHTML = `<div class="cmp">${head}<section class="panel"><p class="empty">No old-PDF compare on this job yet. Open the job → Files &amp; History → <b>Changes from the old job PDF</b>, pick the ref's PDF; the compare then shows here.${d.copies.length ? '' : ' Add the approved copy (F8) first.'}</p></section></div>`;
         return;
       }
+      if (C.pollTimer) { clearTimeout(C.pollTimer); C.pollTimer = null; }
       const myStage = myStageOf(d), otherStage = myStage === 'op' ? 'qc' : 'op';
       const n = d.myCounts || d.counts, otherN = d.stageCounts && d.stageCounts[otherStage];
       const changes = ck.changes, pieces = ck.pieces || [], blocks = ck.textBlocks || [];
       const byPiece = {};
       changes.forEach((c) => { if (typeof c.piece === 'number' && pieces[c.piece]) (byPiece[c.piece] = byPiece[c.piece] || []).push(c); });
-      const sure = changes.filter((c) => !myCallOf(d, c) && c.level === 'sure' && !c.small);
+      const sure = changes.filter((c) => !myCallOf(d, c) && isSuggested(c, myStage));
+      const sureOcr = changes.filter((c) => !myCallOf(d, c) && c.level === 'sure' && !c.small && c.ocr);
       C.sureKeys = sure.map((c) => c.key);
       const only = C.only === null ? n.open > 0 : C.only;
 
@@ -305,7 +321,9 @@
         : '';
       const sum = `<section class="panel cmp-sum">` +
         `<div class="rv-stage-bar"><p class="rv-sum" style="margin:0"><span class="chip">${esc(myRoleLbl)} calls</span> <b>${n.open}</b> to decide · ${n.accept} accepted · ${n.reject} rejected · ${n.flag} flagged <span class="muted">of ${n.total} changes</span>` +
-        (sure.length ? ` <button class="btn s" type="button" data-cmp="allsure" title="Accept every open 'sure' change for ${esc(myRoleLbl)}; each is logged on its own">Accept all sure (${sure.length})</button>` : '') + `</p>${otherLine}</div>` +
+        (sure.length ? ` <button class="btn s p" type="button" data-cmp="allsure" title="Confirm every suggested live-text 'sure' change for ${esc(myRoleLbl)}; each is logged individually">Confirm ${sure.length} suggested</button>` : '') +
+        (!sure.length && sureOcr.length ? ` <span class="muted">(${sureOcr.length} OCR 'sure' — verify crop before accepting)</span>` : '') +
+        `</p>${otherLine}</div>` +
         `<p class="muted rv-note">Old PDF <b>${esc(ck.fileName)}</b>${ck.from === 'ref' ? ' (ref)' : ''}${ck.ocr ? ', read by OCR: check each change against the crop, a misread letter looks like a change' : ''} · compared ${fmtDay(dayOf(ck.at))} ${hhmm(ck.at)} by ${esc(ck.by)} with ${esc(d.copies.join(', ') || 'the approved copy')}.</p>` +
         `<p class="muted rv-note cmp-legend">All the text, block by block as in the old PDF. <del>Struck</del>: going away · <ins>marked</ins>: new · <span class="cmp-oldonly">dotted</span>: in the old PDF but in no piece of the new copy. Operator and QC calls are stored separately so neither overwrites the other; every call is logged with who made it.</p>` +
         `<label class="rv-hide"><input type="checkbox" data-cmponly${only ? ' checked' : ''}> Only text with changes</label> <label class="rv-hide"><input type="checkbox" data-cmphide${C.hide ? ' checked' : ''}> Hide my decided</label></section>`;
@@ -313,6 +331,7 @@
       const open = order.filter((c) => !myCallOf(d, c)), ci = order.findIndex((c) => c.key === C.cur);
       const bar = `<div class="cmp-bar" role="toolbar" aria-label="Decide the changes (${esc(myRoleLbl)})"${C.saving ? ' aria-busy="true"' : ''}>` +
         `<p class="cmp-bar-n">${open.length ? `<b>${open.length}</b> to decide (${esc(myRoleLbl)})` : `<b>All decided (${esc(myRoleLbl)})</b>`}${ci >= 0 ? ` <span class="muted">· change ${ci + 1} of ${order.length}</span>` : ''}<span class="cmp-saving muted"${C.saving ? '' : ' hidden'}> · Saving…</span></p>` +
+        (sure.length ? `<button class="btn s p" type="button" data-cmp="allsure">Confirm ${sure.length} suggested</button>` : '') +
         `<button class="btn s" type="button" data-cmp="prev"${open.length ? '' : ' disabled'} aria-keyshortcuts="K">${ico('up', 13)}Previous open</button>` +
         `<button class="btn s" type="button" data-cmp="next"${open.length ? '' : ' disabled'} aria-keyshortcuts="J">${ico('down', 13)}Next open</button>` +
         `<p class="cmp-keys muted" aria-hidden="true"><kbd>J</kbd> <kbd>K</kbd> next, previous · <kbd>A</kbd> accept · <kbd>R</kbd> reject · <kbd>F</kbd> flag · <kbd>U</kbd> take back</p></div>`;

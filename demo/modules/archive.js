@@ -25,6 +25,7 @@
     const SET_DEFAULT = {
       target: 1100000, normalDay: 74, weeks: [4, 4, 5, 4, 4, 5, 4, 4, 5, 4, 4, 5],
       teams: 'Beam => Team A\nMint => Team A\nArm => Team A\nFon => Team A\nKai => Team B\nPloy => Team B\nNat => Team B\nToey => Team B\nOat => Leads\nJoy => Leads',
+      autoAssign: false,
     };
     let SET = ctx.API
       ? Object.assign({}, SET_DEFAULT, M.settings || {})
@@ -513,7 +514,8 @@
       }
       if (k === 'settings') {
         title = 'Settings';
-        body = `<div class="fld"><label for="st-target">Monthly price target (THB)</label><input class="field mono" id="st-target" type="number" min="0" step="10000" value="${SET.target}"></div>` +
+        body = `<label class="check" style="margin:4px 0 12px"><input type="checkbox" id="st-autoassign"${SET.autoAssign ? ' checked' : ''}><span><b>Auto-assign new intake jobs to the top-scored operator</b><small>AI-flagged jobs stay in Pool until Lead reviews them.</small></span></label>` +
+          `<div class="fld"><label for="st-target">Monthly price target (THB)</label><input class="field mono" id="st-target" type="number" min="0" step="10000" value="${SET.target}"></div>` +
           `<div class="fld"><label for="st-normal">A normal day (jobs), used by the Overview</label><input class="field mono" id="st-normal" type="number" min="1" value="${SET.normalDay}"></div>` +
           `<div class="fld"><label>Report month weeks <span>Weeks (Monday start) in each report month, January to December. ${SET.weeks.reduce((a, b) => a + b, 0)} in total now; a year has 52 or 53.</span></label><div class="wks">${SET.weeks.map((w, i) => `<label><small>${MONTHS[i]}</small><input class="field mono" type="number" min="3" max="6" data-wk="${i}" value="${w}"></label>`).join('')}</div></div>` +
           `<div class="fld"><label for="st-teams">Teams <span>One per line: name => Team A, or name => Team A, resigned</span></label><textarea class="note mono" id="st-teams" rows="10">${esc(SET.teams)}</textarea></div>` +
@@ -590,7 +592,13 @@
             const weeks = [...ctx.drawerRoot.querySelectorAll('[data-wk]')].map((x) => +x.value);
             const tot = weeks.reduce((a, b) => a + b, 0);
             if (tot < 52 || tot > 53) { ctx.toast(`Report months add up to ${tot} weeks. A year has 52 or 53.`); return; }
-            SET = { target: +ctx.drawerRoot.querySelector('#st-target').value || 0, normalDay: +ctx.drawerRoot.querySelector('#st-normal').value || 74, weeks, teams: ctx.drawerRoot.querySelector('#st-teams').value };
+            SET = {
+              target: +ctx.drawerRoot.querySelector('#st-target').value || 0,
+              normalDay: +ctx.drawerRoot.querySelector('#st-normal').value || 74,
+              weeks,
+              teams: ctx.drawerRoot.querySelector('#st-teams').value,
+              autoAssign: !!(ctx.drawerRoot.querySelector('#st-autoassign') || {}).checked,
+            };
           }
           if (ctx.API) {
             const isDefault = !!t.closest('#stdefault');

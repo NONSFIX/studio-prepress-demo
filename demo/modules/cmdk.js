@@ -53,6 +53,7 @@
       // 2. Navigation & actions
       const navActions = [
         { kw: 'today overview pulse heatmap notices', label: 'Go to Today', kbd: 'G T', icon: 'overview', run: () => { location.hash = '#today'; } },
+        ...(ctx.API ? [{ kw: 'calls inbox decisions approve review changes', label: 'Go to My Calls', kbd: 'G C', icon: 'check', run: () => { location.hash = '#calls'; } }] : []),
         { kw: 'board kanban columns jobs', label: 'Go to Board', kbd: 'G B', icon: 'board', run: () => { location.hash = '#board'; } },
         { kw: 'past jobs archive history search sent', label: 'Go to Past Jobs', kbd: 'G P', icon: 'archive', run: () => { location.hash = '#archive'; } },
         { kw: 'insights analytics charts qc checks report', label: 'Go to Insights', kbd: 'G I', icon: 'insights', run: () => { location.hash = '#insights'; } },
@@ -295,6 +296,7 @@
           chord = '';
           if (chordTimer) { clearTimeout(chordTimer); chordTimer = null; }
           if (k === 't') { e.preventDefault(); location.hash = '#today'; return; }
+          if (k === 'c' && ctx.API) { e.preventDefault(); location.hash = '#calls'; return; }
           if (k === 'b') { e.preventDefault(); location.hash = '#board'; return; }
           if (k === 'p') { e.preventDefault(); location.hash = '#archive'; return; }
           if (k === 'i') { e.preventDefault(); location.hash = '#insights'; return; }
